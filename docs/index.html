@@ -2,233 +2,302 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Jugar en la matriz</title>
 <meta name="theme-color" content="#0b0b12">
-<title>Matriz LED · Invitados</title>
 <link rel="manifest" href="manifest.json">
 <style>
-/* VOICE occasion: fiesta de egresados, de noche, celular en la mano
-   IDEA control remoto de boliche: botones grandes y una "pantallita" de LEDs como protagonista
-   PICTURE la matriz de 15x20 dibujada en LEDs que muestra lo que vas a mandar
-   COLOUR fondo casi negro azulado, magenta neón dominante, cian de apoyo, amarillo para avisos
-   TYPE sistema redondeada, títulos gruesos
-   LAYOUT una columna de celular: matriz + conexión arriba, después mensaje, reacciones y animaciones */
-:root{--fondo:#0b0b12;--tarjeta:#161623;--borde:#262638;--texto:#f2f2f7;--suave:#9a9ab0;--acento:#ff2d95;--apoyo:#22d3ee;--aviso:#facc15;--ok:#4ade80}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-main{max-width:520px;margin:0 auto}
-header{display:flex;align-items:center;gap:14px;margin:4px 0 18px}
-canvas#mini{width:66px;height:88px;border-radius:10px;background:#050508;flex:none}
-h1{font-size:30px;line-height:1.05;letter-spacing:-.02em;margin:0}
-h1 small{display:block;font-size:15px;font-weight:500;color:var(--suave);letter-spacing:0;margin-top:4px}
-.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:18px;padding:16px;margin-bottom:14px}
-.tarjeta h2{font-size:17px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:baseline}
-.tarjeta h2 span{font-size:13px;font-weight:500;color:var(--suave)}
+:root{--f:#0b0b12;--t:#171726;--b:#2a2a40;--x:#f2f2f7;--s:#9a9ab0;--a:#ff2d95;--c:#22d3ee;--y:#facc15}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;background:var(--f);color:var(--x);font:16px/1.35 system-ui,-apple-system,Roboto,sans-serif;height:100%}
+body{padding:max(14px,env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.v{display:none;flex:1;flex-direction:column}
+.v.si{display:flex}
+h1{font-size:30px;line-height:1.05;margin:6px 0 6px;letter-spacing:-.02em}
+p{margin:0 0 12px;color:var(--s)}
+.caja{background:var(--t);border:1px solid var(--b);border-radius:18px;padding:16px;margin-bottom:14px}
+input{width:100%;font:inherit;font-size:20px;font-weight:700;text-transform:uppercase;padding:14px;border-radius:12px;border:1px solid var(--b);background:#0e0e18;color:var(--x);outline:none;-webkit-user-select:text;user-select:text}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
-.grande{width:100%;padding:18px;border-radius:14px;background:var(--acento);color:#fff;font-size:19px;font-weight:800}
-.grande:disabled{opacity:.45}
-.grande.sec{background:#24243a}
-#estado{display:flex;align-items:center;gap:10px;font-weight:600;margin-bottom:12px}
-#estado i{width:11px;height:11px;border-radius:50%;background:#555;flex:none}
-#estado.ok i{background:var(--ok);box-shadow:0 0 10px var(--ok)}
-#estado.busca i{background:var(--aviso);animation:lat 1s infinite}
-@keyframes lat{50%{opacity:.3}}
-.ayuda{color:var(--suave);font-size:14px;margin:10px 0 0}
-input[type=text]{width:100%;font:inherit;font-size:20px;font-weight:700;text-transform:uppercase;padding:14px;border-radius:12px;border:1px solid var(--borde);background:#0e0e18;color:var(--texto);outline:none}
-input[type=text]:focus{border-color:var(--acento)}
-.cuenta{font-size:13px;color:var(--suave);text-align:right;margin:4px 2px 10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.chip{padding:9px 13px;border-radius:999px;background:#22223a;font-size:14px;font-weight:600}
-.chip.si{background:var(--apoyo);color:#04131a}
-.etq{font-size:13px;color:var(--suave);margin:2px 0 8px}
-.reac{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.reac button{aspect-ratio:1;border-radius:16px;background:#1f1f33;font-size:34px}
-.reac button:active,.lista button:active,.grande:active{transform:scale(.96)}
-.lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.lista button{text-align:left;padding:12px;border-radius:12px;background:#1f1f33;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bloqueadas[hidden],#todo[hidden]{display:none!important}
-#aviso{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(140%);background:#fff;color:#111;font-weight:700;padding:13px 18px;border-radius:14px;max-width:calc(100% - 32px);transition:transform .25s,visibility .25s;z-index:5;text-align:center;visibility:hidden}
-#aviso.ver{transform:translateX(-50%) translateY(0);visibility:visible}
-.nosoporta{border-color:var(--aviso)}
-.nosoporta b{color:var(--aviso)}
-fieldset{border:0;padding:0;margin:0}
-fieldset:disabled{opacity:.4}
+.g{width:100%;padding:19px;border-radius:16px;background:var(--a);color:#fff;font-size:21px;font-weight:800;margin-top:12px}
+.g.sec{background:#26263c;font-size:17px;padding:15px}
+.num{font-size:84px;font-weight:900;line-height:1;color:var(--c);margin:8px 0}
+.lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lista button{padding:16px 12px;border-radius:14px;background:#22223a;font-size:17px;font-weight:700;text-align:left}
+.lista button:active{background:var(--a)}
+.barra{height:10px;border-radius:5px;background:#22223a;overflow:hidden;margin:8px 0 4px}
+.barra i{display:block;height:100%;background:var(--c);width:100%;transition:width .9s linear}
+.barra.poco i{background:var(--y)}
+.fila2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fila2 b{font-size:22px}
+.chico{font-size:14px;color:var(--s)}
+#pad{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;touch-action:none;min-height:260px}
+.cruz{display:grid;grid-template-columns:repeat(3,68px);grid-template-rows:repeat(3,68px);gap:6px}
+.cruz button,.btA{background:#1f1f33;border:1px solid var(--b);border-radius:16px;font-size:28px;touch-action:none}
+.cruz .u{grid-column:2;grid-row:1}.cruz .l{grid-column:1;grid-row:2}.cruz .r{grid-column:3;grid-row:2}.cruz .d{grid-column:2;grid-row:3}
+.btA{width:112px;height:112px;border-radius:50%;background:#4a1e42;border:2px solid var(--a);color:#ffd6f5;font-size:36px;font-weight:900}
+.ap{transform:scale(.93);filter:brightness(1.5)}
+#aviso{min-height:22px;font-weight:700;color:var(--y);text-align:center;margin-top:4px}
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <canvas id="mini" width="150" height="200" aria-hidden="true"></canvas>
-    <h1>Matriz LED<small>Mandale algo a la matriz de tu amigo</small></h1>
-  </header>
 
-  <section class="tarjeta nosoporta" id="sinBT" hidden>
-    <h2>Este navegador no puede</h2>
-    <p style="margin:0">Para conectarte hace falta <b>Chrome en Android</b>.<br>En iPhone bajá la app gratuita <b>Bluefy</b> y abrí esta misma página desde ahí.</p>
-  </section>
+<div class="v" id="vCarga"><h1>Conectando…</h1><p id="cargaTxt">Buscando la matriz</p></div>
 
-  <section class="tarjeta">
-    <div id="estado"><i></i><span>Sin conectar</span></div>
-    <button class="grande" id="conectar">Conectarme a la matriz</button>
-    <p class="ayuda" id="ayudaCon">Activá el Bluetooth y acercate a la matriz. Aparece como "Matriz LED".</p>
-  </section>
+<div class="v" id="vFuera">
+  <h1>🎮 Jugá en la matriz</h1>
+  <p id="txtAhora">Hay turnos: cuando sea el tuyo, tu celu se vuelve un joystick.</p>
+  <div class="caja">
+    <input id="nombre" maxlength="10" placeholder="Tu nombre (opcional)" autocomplete="off">
+    <button class="g" id="entrar">Quiero jugar</button>
+  </div>
+</div>
 
-  <fieldset id="controles" disabled>
-    <section class="tarjeta">
-      <h2>Mensaje <span>pasa 2 veces y vuelve</span></h2>
-      <input type="text" id="msg" maxlength="40" placeholder="Escribí algo…" autocomplete="off" enterkeyhint="send">
-      <div class="cuenta"><span id="largo">0</span>/40</div>
-      <div class="chips" id="rapidos"></div>
-      <div class="etq">Color</div>
-      <div class="chips" id="colores"></div>
-      <div class="etq">Fondo</div>
-      <div class="chips" id="fondos"></div>
-      <button class="grande" id="enviar">Mandar mensaje</button>
-    </section>
+<div class="v" id="vFila">
+  <p>Tu lugar en la fila</p>
+  <div class="num" id="pos">2</div>
+  <p id="espera"></p>
+  <div class="caja"><p style="margin:0" id="jugandoAhora"></p></div>
+  <div class="caja">
+    <p style="margin-bottom:8px">Tu nombre aparece en la matriz cuando te toca</p>
+    <input id="nombre2" maxlength="10" placeholder="Tu nombre" autocomplete="off">
+  </div>
+  <p class="chico">Dejá esta pantalla abierta: cuando te toque, vibra.</p>
+  <button class="g sec" id="salir">Salir de la fila</button>
+</div>
 
-    <section class="tarjeta">
-      <h2>Reacciones <span>4 segundos</span></h2>
-      <div class="reac" id="reacciones"></div>
-    </section>
+<div class="v" id="vElegir">
+  <h1>¡Te toca! 🎉</h1>
+  <p>Elegí un juego · <b id="elegirResta">15</b> s</p>
+  <div class="lista" id="juegos"></div>
+</div>
 
-    <section class="tarjeta" id="todo" hidden>
-      <h2>Fiestas</h2>
-      <div class="lista" id="fiestas"></div>
-      <h2 style="margin-top:18px">Animaciones</h2>
-      <div class="lista" id="anims"></div>
-    </section>
-    <p class="ayuda" id="bloqueadas" hidden>El dueño de la matriz solo permite mensajes y reacciones.</p>
-  </fieldset>
-</main>
-<div id="aviso" role="status"></div>
+<div class="v" id="vJugar">
+  <div class="fila2"><b id="nomJuego">Tetris</b><span id="puntos" class="chico"></span></div>
+  <div class="barra" id="barra"><i id="barraI"></i></div>
+  <div class="fila2 chico"><span id="como"></span><span id="resta"></span></div>
+  <div id="aviso"></div>
+  <div id="pad">
+    <div class="cruz">
+      <button class="u" data-b="U">▲</button><button class="l" data-b="L">◀</button>
+      <button class="r" data-b="R">▶</button><button class="d" data-b="D">▼</button>
+    </div>
+    <button class="btA" data-b="A">A</button>
+  </div>
+</div>
+
+<div class="v" id="vFin">
+  <h1 id="finTit">¡Terminó tu turno!</h1>
+  <div class="num" id="finPts">0</div>
+  <p>puntos</p>
+  <button class="g" id="otraVez">Volver a la fila</button>
+</div>
+
+<div class="v" id="vCerrado"><h1>😴</h1><h1 id="cerradoTit">La matriz no acepta jugadores ahora</h1><p id="cerradoTxt">Probá en un rato.</p></div>
 
 <script>
-const CAT = {"F":[["Estudiantil","🎓"],["Spaceland","🚀"],["Full Moon","🌕"],["Veneciana","🎭"],["Disfraces","🤡"],["Reveillon","🎆"],["Moulin Bleu","💙"],["Bizarra","👾"]],"A":[["Fuego","🔥"],["Aurora austral","🌌"],["Nevada en Bariloche","🏔️"],["Lluvia Matrix","💚"],["Plasma","🟣"],["Lámpara de lava","🫠"],["Vórtice","🌀"],["Caleidoscopio","🔮"],["Gotas de lluvia","💧"],["Viaje estelar","✨"],["Fuegos artificiales","🎆"],["Confeti","🎊"],["Pulso de anillos","⭕"],["Corazón latiendo","❤️"],["Ecualizador","📊"],["Ondas","🌊"],["Luna llena","🌕"],["ADN","🧬"],["Juego de la vida","🦠"],["Ojos que miran","👀"],["Emoji","😀"],["Glitch","📺"],["Pac-Man","🟡"],["Cuenta regresiva","⏳"],["Cargando fiesta","⏯️"],["Máscara veneciana","🎭"],["Space invaders","👾"],["Molino","🌬️"],["Bola de espejos","🪩"],["Arcoíris","🌈"],["Birrete","🎓"],["Espectro circular","🎤"],["Explosión al bombo","💥"],["Barras espejo","🎚️"],["Tormenta de ritmo","⛈️"]],"R":["MODO FIESTA ON","BARILOCHE 2026","PROMO 2026","SEGUÍ BAILANDO","SACAME UNA FOTO","NO DORMÍ NADA","HOLA :)","<3 <3 <3","FELIZ 2027","+1","¿Y VOS?"]};
-const SERV = '6e5a0001-3c1f-4b8e-9d2a-7a1c0f4b2e10';
-const CAR_INV = '6e5a000c-3c1f-4b8e-9d2a-7a1c0f4b2e10';
-const REAC = ['❤️','😀','⭐','⚡','💀','👾','🔥','🇦🇷'];
-const COLORES = [['Arcoíris',0],['Dorado',1],['Fuego',2]];
-const FONDOS = [['Negro',0],['Estrellas',1],['Plasma',2],['Fuego',3],['Aurora',4],['Ecualizador',5]];
-const $ = (id) => document.getElementById(id);
+// Cliente MQTT mínimo sobre WebSocket (sirve igual en la app y en la página de los invitados).
+// Solo lo necesario: conectar, suscribirse, publicar (QoS 0) y ping. Sin librerías.
 
-// Clave: viene en el QR (#k=...). Se recuerda para la próxima vez.
-let clave = '';
-try { clave = new URLSearchParams(location.hash.slice(1)).get('k') || localStorage.getItem('clave') || ''; if (clave) localStorage.setItem('clave', clave); } catch (e) {}
+const SERVIDORES = [
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt',
+];
 
-let disp = null, car = null, conectado = false, nivel = 0, tc = 0, tf = 0, ultimoUso = 0, esperando = null;
-
-const aviso = (t) => { const a = $('aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove('ver'), 2600); };
-const ponerEstado = (clase, txt) => { const e = $('estado'); e.className = clase; e.querySelector('span').textContent = txt; };
-
-// Mismo texto que dibuja la matriz: mayúsculas, sin tildes, Ñ como ^, <3 como corazón
-const PERM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !?.:-+()*,/^';
-const normalizar = (s) => [...(s || '').toUpperCase().replace(/<3/g, '*').replace(/Ñ/g, '^').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[¡¿]/g, '')].filter((c) => PERM.includes(c)).join('').slice(0, 40);
-
-const chips = (cont, lista, elegido, alElegir) => {
-  cont.innerHTML = '';
-  lista.forEach(([n, v]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (v === elegido ? ' si' : ''); b.textContent = n; b.onclick = () => { alElegir(v); chips(cont, lista, v, alElegir); }; cont.appendChild(b); });
+const utf8 = (s) => {
+  const out = [];
+  for (const ch of s) {
+    let c = ch.codePointAt(0);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
 };
-chips($('colores'), COLORES, tc, (v) => { tc = v; });
-chips($('fondos'), FONDOS, tf, (v) => { tf = v; });
-CAT.R.forEach((t) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t; b.onclick = () => { $('msg').value = t; contar(); }; $('rapidos').appendChild(b); });
-REAC.forEach((r, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r; b.setAttribute('aria-label', 'Reacción ' + r); b.onclick = () => mandar(`r=${i}`, r + ' enviado'); $('reacciones').appendChild(b); });
-CAT.F.forEach(([n, ic], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${ic} ${n}`; b.onclick = () => mandar(`fi=${i}`, `${n} en la matriz`); $('fiestas').appendChild(b); });
-CAT.A.forEach(([n, ic], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${ic} ${n}`; b.onclick = () => mandar(`an=${i}`, `${n} en la matriz`); $('anims').appendChild(b); });
-const contar = () => { $('largo').textContent = normalizar($('msg').value).length; dibujarMini(); };
-$('msg').addEventListener('input', contar);
-$('msg').addEventListener('keydown', (e) => { if (e.key === 'Enter') enviarMsg(); });
-$('enviar').onclick = () => enviarMsg();
-const enviarMsg = () => { const t = normalizar($('msg').value); if (!t) { aviso('Escribí algo primero'); return; } mandar(`m=${t};tc=${tc};tf=${tf}`, 'Mensaje enviado'); };
+const deUtf8 = (b, i = 0, fin = b.length) => {
+  let s = '';
+  while (i < fin) {
+    const c = b[i++];
+    if (c < 0x80) s += String.fromCharCode(c);
+    else if (c < 0xe0) s += String.fromCharCode(((c & 31) << 6) | (b[i++] & 63));
+    else if (c < 0xf0) s += String.fromCharCode(((c & 15) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63));
+    else { const cp = ((c & 7) << 18) | ((b[i++] & 63) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63); s += String.fromCodePoint(cp); }
+  }
+  return s;
+};
+const largo = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; };
+const cadena = (s) => { const b = utf8(s); return [b.length >> 8, b.length & 255, ...b]; };
+const paquete = (tipo, cuerpo) => new Uint8Array([tipo, ...largo(cuerpo.length), ...cuerpo]);
 
-const RESP = { OK: null, NO: 'El dueño no lo permite', CLAVE: 'Escaneá el QR de nuevo', APAGADA: 'La matriz está apagada', OCUPADA: 'La matriz se está actualizando', VACIO: 'Escribí letras o números' };
+// alMensaje(topico, texto) · alEstado(conectado)
+function crearCliente(url, { alMensaje, alEstado, keepalive = 60 } = {}) {
+  let ws = null, listo = false, idPaq = 1, buffer = [];
+  const subs = new Set();
+  const id = 'm' + Math.random().toString(36).slice(2, 12);
 
-// ---- Bluetooth ----
-if (!navigator.bluetooth) { $('sinBT').hidden = false; $('conectar').disabled = true; }
+  const mandar = (bytes) => { try { if (ws && ws.readyState === 1) ws.send(bytes.buffer ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes); } catch (e) {} };
+  const suscribir = (t) => { const p = idPaq++ & 0xffff || 1; mandar(paquete(0x82, [p >> 8, p & 255, ...cadena(t), 0])); };
 
-async function conectarGatt() {
-  ponerEstado('busca', 'Conectando…');
-  const srv = await disp.gatt.connect();
-  const s = await srv.getPrimaryService(SERV);
-  car = await s.getCharacteristic(CAR_INV);
-  await car.startNotifications();
-  car.addEventListener('characteristicvaluechanged', (ev) => {
-    const r = new TextDecoder().decode(ev.target.value);
-    if (esperando) { esperando(r); esperando = null; }
-  });
-  conectado = true;
-  const r = await escribir(`k=${clave}`);
-  if (r === 'OK1' || r === 'OK2') nivel = r === 'OK2' ? 2 : 1;
-  else nivel = 0;
-  $('controles').disabled = nivel === 0;
-  $('todo').hidden = nivel < 2;
-  $('bloqueadas').hidden = nivel !== 1;
-  if (r === 'CLAVE') ponerEstado('', 'Clave incorrecta: escaneá el QR');
-  else if (r === 'NO') ponerEstado('', 'El dueño no permite invitados ahora');
-  else ponerEstado('ok', 'Conectado a la matriz');
-  $('conectar').textContent = 'Desconectarme';
-  $('conectar').classList.add('sec');
-  $('ayudaCon').textContent = 'Te desconectás solo al minuto sin usarla, así otro puede entrar. Se vuelve a conectar sola cuando mandás algo.';
-}
-
-function escribir(txt) {
-  return new Promise(async (res) => {
-    esperando = res;
-    const t = setTimeout(() => { if (esperando === res) { esperando = null; res('SIN_RESPUESTA'); } }, 2500);
-    try { await car.writeValueWithResponse(new TextEncoder().encode(txt)); } catch (e) { clearTimeout(t); esperando = null; res('ERROR'); }
-  });
-}
-
-async function mandar(cmd, ok) {
-  ultimoUso = Date.now();
-  try {
-    if (!disp) { aviso('Primero conectate'); return; }
-    if (!disp.gatt.connected) await conectarGatt();
-    const r = await escribir(`k=${clave};${cmd}`);
-    if (r === 'OK') { aviso(ok); if (navigator.vibrate) navigator.vibrate(30); }
-    else aviso(RESP[r] || 'No llegó, probá de nuevo');
-  } catch (e) { aviso('No se pudo conectar. ¿Estás cerca?'); ponerEstado('', 'Sin conectar'); }
-}
-
-$('conectar').onclick = async () => {
-  if (conectado && disp?.gatt.connected) { disp.gatt.disconnect(); return; }
-  try {
-    if (!disp) {
-      disp = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERV] }] });
-      disp.addEventListener('gattserverdisconnected', () => {
-        conectado = false; ponerEstado('', 'Desconectado (se reconecta al mandar algo)');
-        $('conectar').textContent = 'Conectarme a la matriz'; $('conectar').classList.remove('sec');
-      });
+  const procesar = (b) => {
+    buffer.push(...b);
+    while (buffer.length >= 2) {
+      let mult = 1, n = 0, i = 1, d;
+      do { if (i >= buffer.length) return; d = buffer[i++]; n += (d & 127) * mult; mult *= 128; } while (d & 128);
+      if (buffer.length < i + n) return;
+      const tipo = buffer[0] >> 4, cuerpo = buffer.slice(i, i + n);
+      buffer = buffer.slice(i + n);
+      if (tipo === 2) {                    // CONNACK
+        if (cuerpo[1] === 0) { listo = true; subs.forEach(suscribir); alEstado && alEstado(true); }
+      } else if (tipo === 3) {             // PUBLISH (QoS 0)
+        const lt = (cuerpo[0] << 8) | cuerpo[1];
+        const topico = deUtf8(cuerpo, 2, 2 + lt);
+        alMensaje && alMensaje(topico, deUtf8(cuerpo, 2 + lt));
+      }
     }
-    await conectarGatt();
-    ultimoUso = Date.now();
-  } catch (e) {
-    if (e && e.name === 'NotFoundError') return;   // cerró la lista sin elegir
-    ponerEstado('', 'No se pudo conectar');
-    aviso(/full|limit|busy/i.test(e?.message || '') ? 'La matriz está llena, probá en un rato' : 'No se pudo conectar. Acercate y probá de nuevo');
-  }
+  };
+
+  const conectar = () => {
+    try { ws = new WebSocket(url, ['mqtt']); } catch (e) { alEstado && alEstado(false); return; }
+    ws.binaryType = 'arraybuffer';
+    buffer = []; listo = false;
+    ws.onopen = () => mandar(paquete(0x10, [...cadena('MQTT'), 4, 2, keepalive >> 8, keepalive & 255, ...cadena(id)]));
+    ws.onmessage = (ev) => { if (typeof ev.data !== 'string') procesar(new Uint8Array(ev.data)); };
+    ws.onclose = ws.onerror = () => { if (listo || ws) { listo = false; ws = null; alEstado && alEstado(false); } };
+  };
+  conectar();
+
+  return {
+    get conectado() { return listo; },
+    suscribir: (t) => { subs.add(t); if (listo) suscribir(t); },
+    publicar: (t, texto) => { if (listo) mandar(paquete(0x30, [...cadena(t), ...utf8(texto)])); },
+    ping: () => { if (listo) mandar(new Uint8Array([0xc0, 0])); },
+    reconectar: () => { if (!ws) conectar(); },
+    cerrar: () => { const w = ws; ws = null; listo = false; try { w && w.close(); } catch (e) {} },
+  };
+}
+
+const JUEGOS = [["Tetris","🧱","◀ ▶ mover · ▲ rotar · ▼ bajar · A soltar"],["Dino","🦖","▲ o A para saltar"],["Snake","🐍","Flechas para doblar · el borde mata"],["Pong","🏓","◀ ▶ mové tu paleta celeste · ganá 5 antes que la máquina"],["Flappy","🐤","▲ o A para aletear"],["Breakout","🧨","◀ ▶ mover la paleta · rompé todos los ladrillos"],["Invasores","👽","◀ ▶ mover · ▲ o A disparar"],["Carrera","🏎️","◀ ▶ cambiar de carril"],["Stacker","🗼","A o ▲ para frenar la fila · llegá arriba de todo"],["Simón","🟩","Repetí la secuencia con las flechas"]];
+const EST = ['tocá cualquier botón para empezar', '¡preparate!', '', '¡perdiste! tocá un botón para jugar otra vez'];
+const $ = (id) => document.getElementById(id);
+let id = '';
+try { id = localStorage.getItem('id') || ''; } catch (e) {}
+if (!id) { id = Math.random().toString(36).slice(2, 12); try { localStorage.setItem('id', id); } catch (e) {} }
+try { $('nombre').value = $('nombre2').value = localStorage.getItem('nombre') || ''; } catch (e) {}
+let autoEntro = false;   // al abrir la página entrás a la fila solo, sin tocar nada
+let fase = '', ultimo = null, turnoSeg = 120;
+
+const ver = (v) => { document.querySelectorAll('.v').forEach((x) => x.classList.toggle('si', x.id === v)); };
+// ---- Conexión: por internet, a través de la app del dueño ----
+const SALA = new URLSearchParams(location.hash.slice(1)).get('j') || (() => { try { return localStorage.getItem('sala'); } catch (e) { return null; } })() || '';
+try { if (SALA) localStorage.setItem('sala', SALA); } catch (e) {}
+let cli = null, srv = 0, ultimaRespuesta = 0, conectadoDesde = 0;
+const enviar = (m) => { if (cli && cli.conectado) cli.publicar(`mled/${SALA}/in`, JSON.stringify({ ...m, id })); };
+function conectar() {
+  const url = SERVIDORES[srv % SERVIDORES.length];
+  cli = crearCliente(url, {
+    keepalive: 30,
+    alEstado: (ok) => {
+      if (ok) { conectadoDesde = Date.now(); cli.suscribir(`mled/${SALA}/o/${id}`); enviar({ t: 'hb' }); }
+    },
+    alMensaje: (t, texto) => { try { const e = JSON.parse(texto); ultimaRespuesta = Date.now(); ultimo = e; pintar(e); } catch (er) {} },
+  });
+}
+const nombre = () => { try { return localStorage.getItem('nombre') || ''; } catch (e) { return ''; } };
+const vibrar = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+JUEGOS.forEach(([n, ic], i) => { const b = document.createElement('button'); b.textContent = `${ic} ${n}`; b.onclick = () => { enviar({ t: 'g', g: i }); vibrar(20); }; $('juegos').appendChild(b); });
+
+$('entrar').onclick = async () => {
+  const n = $('nombre').value.trim().slice(0, 10);
+  try { localStorage.setItem('nombre', n); } catch (e) {}
+  enviar({ t: 'fila', n });
 };
+$('nombre2').addEventListener('change', () => {
+  const n = $('nombre2').value.trim().slice(0, 10);
+  try { localStorage.setItem('nombre', n); } catch (e) {}
+  $('nombre').value = n;
+  enviar({ t: 'fila', n });
+});
+$('salir').onclick = () => { autoEntro = true; enviar({ t: 'salir' }); };
+$('otraVez').onclick = () => $('entrar').onclick();
 
-// Libera el lugar: la matriz acepta pocos celulares a la vez
-setInterval(() => { if (disp?.gatt.connected && Date.now() - ultimoUso > 60000) disp.gatt.disconnect(); }, 5000);
+// Botones del joystick: al apoyar el dedo se manda; mantener apretado repite (menos el A)
+document.querySelectorAll('#pad [data-b]').forEach((b) => {
+  let t = null;
+  const mandar = () => enviar({ t: 'b', c: b.dataset.b });
+  const soltar = () => { clearInterval(t); t = null; b.classList.remove('ap'); };
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); b.setPointerCapture && b.setPointerCapture(e.pointerId);
+    b.classList.add('ap'); vibrar(12); mandar();
+    clearInterval(t); if (b.dataset.b !== 'A') t = setInterval(mandar, 120);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, soltar));
+});
+document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// ---- Mini matriz del encabezado: muestra cómo se vería el mensaje ----
-const cv = $('mini'), cx = cv.getContext('2d');
-let fase = 0;
-function dibujarMini() {
-  const t = normalizar($('msg').value) || 'HOLA';
-  cx.fillStyle = '#050508'; cx.fillRect(0, 0, 150, 200);
-  for (let y = 0; y < 20; y++) for (let x = 0; x < 15; x++) {
-    const on = y >= 7 && y < 13 && ((x + y + Math.floor(fase)) % 4 === 0 || (x * 7 + y * 3 + t.length + Math.floor(fase / 2)) % 11 === 0);
-    const h = (x * 18 + y * 6 + fase * 8) % 360;
-    cx.fillStyle = on ? `hsl(${h} 100% 60%)` : '#16161f';
-    cx.beginPath(); cx.arc(x * 10 + 5, y * 10 + 5, 3.6, 0, 7); cx.fill();
+function pintar(e) {
+  turnoSeg = e.turno || turnoSeg;
+  if (e.f !== fase) {
+    if (e.f === 'elegir') vibrar([200, 100, 200, 100, 300]);
+    if (e.f === 'fin' && fase === 'jugando') vibrar(400);
+    fase = e.f;
+  }
+  if (e.f === 'llena') { $('cerradoTit').textContent = 'La fila está llena'; $('cerradoTxt').textContent = 'Probá en un rato.'; ver('vCerrado'); return; }
+  if (e.f === 'fuera' && !autoEntro) { autoEntro = true; $('entrar').onclick(); return; }
+  autoEntro = true;
+  if (e.f === 'fuera') {
+    $('txtAhora').textContent = e.ahora ? `Ahora juega ${e.ahora}${e.n > 1 ? ` · ${e.n - 1} esperando` : ''}.` : (e.n ? `${e.n} en la fila.` : 'No hay nadie jugando: ¡entrás directo!');
+    ver('vFuera');
+  } else if (e.f === 'fila') {
+    $('pos').textContent = e.pos === 0 ? '¡Ya!' : e.pos;
+    const min = Math.max(1, Math.round((e.pos * turnoSeg) / 60));
+    $('espera').textContent = e.pausa ? `El dueño está usando la matriz (${e.pausa} s)` : (e.pos === 0 ? 'Arranca en un momento' : `Tu turno en unos ${min} min`);
+    $('jugandoAhora').textContent = e.ahora ? `Ahora juega ${e.ahora}` : 'Preparando el próximo turno…';
+    ver('vFila');
+  } else if (e.f === 'elegir') {
+    $('elegirResta').textContent = e.resta;
+    ver('vElegir');
+  } else if (e.f === 'jugando') {
+    const j = JUEGOS[e.jg] || ['Juego', '🎮', ''];
+    $('nomJuego').textContent = `${j[1]} ${j[0]}`;
+    $('como').textContent = j[2];
+    $('puntos').textContent = `${e.pts} pts · récord ${e.rec}`;
+    const quedaPoco = e.otros > 0 && e.resta <= 15;
+    $('resta').textContent = e.otros > 0 ? `te quedan ${mmss(e.resta)}` : 'nadie espera: jugá tranqui';
+    $('barra').classList.toggle('poco', quedaPoco);
+    $('barraI').style.width = (e.otros > 0 ? Math.min(100, (e.resta / turnoSeg) * 100) : 100) + '%';
+    $('aviso').textContent = EST[e.gs] || '';
+    ver('vJugar');
+  } else if (e.f === 'fin') {
+    $('finTit').textContent = e.rmot || '¡Terminó tu turno!';
+    $('finPts').textContent = e.rpts;
+    ver('vFin');
+  } else {
+    $('cerradoTit').textContent = e.f === 'apagada' ? 'La matriz está apagada o desconectada' : 'La matriz no acepta jugadores ahora';
+    $('cerradoTxt').textContent = 'Probá en un rato.';
+    ver('vCerrado');
   }
 }
-(function loop() { fase += 0.15; dibujarMini(); requestAnimationFrame(loop); })();
 
-// Funciona sin señal después de la primera vez
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Cada segundo: "sigo acá" (así no pierde el lugar) y control de que la matriz responda
+setInterval(() => {
+  if (!SALA) { $('cerradoTit').textContent = 'Escaneá el QR de la matriz'; $('cerradoTxt').textContent = ''; ver('vCerrado'); return; }
+  if (!cli || !cli.conectado) {
+    if (cli && Date.now() - conectadoDesde > 5000) { cli.cerrar(); cli = null; srv++; }   // probar el otro servidor
+    if (!cli) { conectadoDesde = Date.now(); conectar(); }
+    if (!ultimo) $('cargaTxt').textContent = navigator.onLine === false ? 'Sin internet: activá los datos' : 'Buscando la matriz…';
+    return;
+  }
+  enviar({ t: 'hb' });
+  if (Date.now() - ultimaRespuesta > 6000 && Date.now() - conectadoDesde > 6000) {
+    $('cerradoTit').textContent = 'La matriz no responde';
+    $('cerradoTxt').textContent = 'El dueño tiene que tener la app abierta, con internet y conectada a la matriz.';
+    ver('vCerrado');
+  }
+}, 1000);
+ver('vCarga');
+conectar();
 </script>
 </body>
 </html>
