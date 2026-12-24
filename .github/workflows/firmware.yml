@@ -1,0 +1,45 @@
+# Compila el firmware de la XIAO en la nube y lo publica (Releases vX.Y.Z) para que la app lo ofrezca.
+# Se publica solo si VERSION_FIRMWARE (firmware/src/main.cpp) es una versión nueva.
+name: Firmware
+on:
+  push:
+    branches: [main]
+    paths: ['firmware/**', '.github/workflows/firmware.yml']
+  workflow_dispatch:
+    inputs:
+      pisar:
+        description: 'Volver a publicar aunque esa versión ya exista'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: firmware
+  cancel-in-progress: false
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+      - name: Instalar PlatformIO
+        run: pip install -U platformio
+      - name: Pruebas rápidas (sin placa)
+        run: bash pruebas/correr.sh rapido
+      - name: Compilar y publicar
+        working-directory: firmware
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOLO_SI_NUEVA: ${{ github.event.inputs.pisar == 'true' && '0' || '1' }}
+        run: pio run -e seeed_xiao_esp32c6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: firmware/.pio/build/seeed_xiao_esp32c6/firmware.bin

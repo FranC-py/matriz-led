@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07070d">
+<title>Matriz LED · Jugar</title>
+<style>
+/* VOICE occasion: fiesta, de noche, el celu se vuelve un joystick
+   IDEA consola arcade de bolsillo: pantalla de LEDs arriba, controles grandes abajo
+   PICTURE la grilla de LEDs que reacciona a lo que pasa (fila, turno, juego)
+   COLOUR fondo casi negro, magenta neón (acción), cian (información), amarillo (aviso)
+   TYPE system-ui pesado para números, nada de fuentes externas (funciona sin internet)
+   LAYOUT una columna; jugando: estado arriba y joystick ocupando la mitad de abajo */
+:root{--f:#07070d;--p:#12121c;--p2:#1a1a28;--b:#26263a;--x:#f4f4fa;--s:#8d8da6;--a:#ff2d95;--a2:#ff6bbd;--c:#22d3ee;--y:#fde047;--g:#4ade80}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;background:var(--f);color:var(--x);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(120% 60% at 50% -10%,#2a0f3a 0,transparent 60%),radial-gradient(80% 50% at 100% 110%,#062a33 0,transparent 60%);z-index:-1}
+.v{display:none;flex:1;flex-direction:column;min-height:0;animation:entra .35s ease}
+.v.si{display:flex}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.marca{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.marca canvas{width:34px;height:44px;border-radius:7px;background:#000}
+.marca b{font-size:15px;letter-spacing:.02em}
+.marca span{display:block;font-size:12px;color:var(--s);font-weight:500}
+h1{font-size:34px;line-height:1.02;letter-spacing:-.025em;font-weight:850}
+.sub{color:var(--s);margin-top:6px}
+.panel{background:linear-gradient(180deg,var(--p2),var(--p));border:1px solid var(--b);border-radius:22px;padding:16px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.boton{display:block;width:100%;padding:18px;border-radius:18px;background:linear-gradient(180deg,var(--a2),var(--a));color:#fff;font-size:19px;font-weight:800;box-shadow:0 8px 30px -8px #ff2d9599,inset 0 1px 0 #ffffff55}
+.boton:active{transform:scale(.97)}
+.boton.sec{background:var(--p2);box-shadow:none;border:1px solid var(--b);font-size:16px;font-weight:700;padding:15px;color:var(--s)}
+/* Fila */
+.anillo{position:relative;width:210px;height:210px;margin:18px auto 8px}
+.anillo svg{width:100%;height:100%;transform:rotate(-90deg)}
+.anillo .n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.anillo .n b{font-size:84px;font-weight:900;line-height:1;letter-spacing:-.04em}
+.anillo .n span{font-size:13px;color:var(--s);text-transform:uppercase;letter-spacing:.12em;margin-top:4px}
+.ahora{display:flex;align-items:center;gap:12px}
+.ahora i{width:10px;height:10px;border-radius:50%;background:var(--g);box-shadow:0 0 12px var(--g);animation:late 1.2s infinite;flex:none}
+@keyframes late{50%{opacity:.35}}
+.nombre{display:flex;gap:8px;margin-top:12px}
+.nombre input{flex:1;min-width:0;font:inherit;font-size:18px;font-weight:800;text-transform:uppercase;padding:13px 14px;border-radius:14px;border:1px solid var(--b);background:#0b0b14;color:var(--x);outline:none;-webkit-user-select:text;user-select:text}
+.nombre input:focus{border-color:var(--c)}
+.nota{font-size:13px;color:var(--s);margin-top:10px}
+.abajo{margin-top:auto;padding-top:14px}
+/* Elegir */
+.reloj{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#2a1020;color:var(--a2);font-weight:800;font-size:14px;margin-top:10px}
+.juegos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;overflow:auto;padding-bottom:6px}
+.juego{display:flex;align-items:center;gap:10px;padding:12px;border-radius:18px;background:var(--p2);border:1px solid var(--b);text-align:left}
+.juego:active{transform:scale(.96);border-color:var(--a)}
+.juego svg{width:40px;height:40px;flex:none;border-radius:9px;background:#000}
+.juego b{font-size:16px;font-weight:800}
+/* Jugando */
+.barra{display:flex;align-items:center;gap:12px}
+.barra .t{flex:1;min-width:0}
+.barra .t b{font-size:22px;font-weight:850;letter-spacing:-.02em;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra .t span{font-size:13px;color:var(--s)}
+.pts{text-align:right}
+.pts b{font-size:34px;font-weight:900;color:var(--c);line-height:1}
+.pts span{display:block;font-size:12px;color:var(--s)}
+.tiempo{height:8px;border-radius:4px;background:#1c1c2c;overflow:hidden;margin:12px 0 6px}
+.tiempo i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--c),#7cf);border-radius:4px;transition:width .8s linear}
+.tiempo.poco i{background:linear-gradient(90deg,var(--y),#f97316)}
+.estado{display:flex;justify-content:space-between;font-size:13px;color:var(--s)}
+.aviso{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;color:var(--y);font-size:15px;margin-top:6px}
+.pad{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;touch-action:none;min-height:250px}
+.cruz{position:relative;width:min(46vw,210px);aspect-ratio:1}
+.cruz::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#1a1a2a 0,#0e0e18 70%);border:1px solid var(--b)}
+.cruz button{position:absolute;width:34%;height:34%;border-radius:16px;background:linear-gradient(180deg,#2a2a40,#1c1c2c);border:1px solid #33334d;box-shadow:inset 0 1px 0 #ffffff14,0 4px 10px #0008;display:flex;align-items:center;justify-content:center;touch-action:none}
+.cruz button svg{width:42%;height:42%;fill:#c9c9e0}
+.cruz .u{left:33%;top:3%}.cruz .d{left:33%;bottom:3%}.cruz .l{left:3%;top:33%}.cruz .r{right:3%;top:33%}
+.btnA{width:min(34vw,140px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8cc9,var(--a) 55%,#a3105a);color:#fff;font-size:44px;font-weight:900;box-shadow:0 10px 30px -6px #ff2d95aa,inset 0 -6px 0 #0003,inset 0 2px 0 #fff6;touch-action:none}
+.ap{transform:scale(.9);filter:brightness(1.45)}
+/* Fin */
+.grande{font-size:110px;font-weight:950;line-height:1;letter-spacing:-.05em;color:var(--c);text-align:center;margin-top:24px;text-shadow:0 0 40px #22d3ee66}
+.centro{text-align:center}
+#confeti{position:fixed;inset:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="confeti"></canvas>
+
+<div class="v si" id="vCarga">
+  <div class="marca"><canvas class="mini" width="15" height="20"></canvas><div><b>MATRIZ LED</b><span>Juegos</span></div></div>
+  <h1>Conectando con la matriz…</h1>
+</div>
+
+<div class="v" id="vFila">
+  <div class="marca"><canvas class="mini" width="15" height="20"></canvas><div><b>MATRIZ LED</b><span>Juegos por turnos</span></div></div>
+  <h1 id="filaTit">Estás en la fila</h1>
+  <p class="sub" id="espera">Cuando te toque, tu celu vibra.</p>
+  <div class="anillo"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#1d1d2e" stroke-width="8"/><circle id="arco" cx="50" cy="50" r="44" fill="none" stroke="url(#gr)" stroke-width="8" stroke-linecap="round" stroke-dasharray="276" stroke-dashoffset="276"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#ff2d95"/></linearGradient></defs></svg>
+    <div class="n"><b id="pos">2</b><span id="posTxt">tu lugar</span></div></div>
+  <div class="panel">
+    <div class="ahora"><i></i><div id="jugandoAhora">Preparando el próximo turno…</div></div>
+    <div class="nombre"><input id="nombre" maxlength="10" placeholder="Tu nombre" autocomplete="off" enterkeyhint="done"></div>
+    <p class="nota">Aparece en la matriz cuando te toca. No cierres esta ventana.</p>
+  </div>
+  <div class="abajo"><button class="boton sec" id="salir">Salir de la fila</button></div>
+</div>
+
+<div class="v" id="vElegir">
+  <h1>¡Te toca! 🎉</h1>
+  <div><span class="reloj">⏱ <span id="elegirResta">15</span> s para elegir</span></div>
+  <div class="juegos" id="juegos"></div>
+</div>
+
+<div class="v" id="vJugar">
+  <div class="barra"><div class="t"><b id="nomJuego">Tetris</b><span id="como"></span></div><div class="pts"><b id="puntos">0</b><span id="record">récord 0</span></div></div>
+  <div class="tiempo" id="tiempo"><i id="tiempoI"></i></div>
+  <div class="estado"><span id="resta"></span><span id="otros"></span></div>
+  <div class="aviso" id="aviso"></div>
+  <div class="pad">
+    <div class="cruz">
+      <button class="u" data-b="U"><svg viewBox="0 0 10 10"><path d="M5 1 9 8H1z"/></svg></button>
+      <button class="l" data-b="L"><svg viewBox="0 0 10 10"><path d="M1 5 8 1v8z"/></svg></button>
+      <button class="r" data-b="R"><svg viewBox="0 0 10 10"><path d="M9 5 2 9V1z"/></svg></button>
+      <button class="d" data-b="D"><svg viewBox="0 0 10 10"><path d="M5 9 1 2h8z"/></svg></button>
+    </div>
+    <button class="btnA" data-b="A">A</button>
+  </div>
+</div>
+
+<div class="v" id="vFin">
+  <div class="marca"><canvas class="mini" width="15" height="20"></canvas><div><b>MATRIZ LED</b><span>Fin del turno</span></div></div>
+  <h1 class="centro" id="finTit">¡Terminó tu turno!</h1>
+  <div class="grande" id="finPts">0</div>
+  <p class="sub centro">puntos</p>
+  <div class="abajo"><button class="boton" id="otraVez">Volver a la fila</button></div>
+</div>
+
+<div class="v" id="vCerrado">
+  <div class="marca"><canvas class="mini" width="15" height="20"></canvas><div><b>MATRIZ LED</b><span>Juegos</span></div></div>
+  <h1 id="cerradoTit">La matriz no acepta jugadores ahora</h1>
+  <p class="sub" id="cerradoTxt">Probá en un rato.</p>
+</div>
+
+<script>
+const JUEGOS = __JUEGOS__;
+// Íconos de LEDs (7x7) y color de cada juego
+const ICON = [
+  ['....#..', '...###.', '.......', '#.....#', '##...##', '###.###', '#######', '#22d3ee'],
+  ['....##.', '....##.', '#.####.', '.####..', '..#.#..', '.......', '#######', '#4ade80'],
+  ['.......', '.####..', '.#..#..', '.#..###', '.#.....', '.#...#.', '.##....', '#22c55e'],
+  ['..###..', '.......', '.......', '...#...', '.......', '.......', '..###..', '#ff2d95'],
+  ['#....#.', '#....#.', '#..##..', '#..##.#', '.....#.', '#....#.', '#....#.', '#fde047'],
+  ['##.##.#', '#.##.##', '.......', '...#...', '.......', '.......', '..###..', '#f97316'],
+  ['.#.#.#.', '#######', '#.#.#.#', '.......', '...#...', '...#...', '..###..', '#a78bfa'],
+  ['#.....#', '#.##..#', '#.##..#', '#.....#', '#...#.#', '#..##.#', '#..##.#', '#ef4444'],
+  ['.......', '..###..', '..##...', '.###...', '..###..', '.####..', '#####..', '#38bdf8'],
+  ['..###..', '.#####.', '##...##', '##...##', '##...##', '.#####.', '..###..', '#84cc16'],
+];
+const ICOL = [['#22d3ee', '#ff2d95'], ['#4ade80'], ['#4ade80', '#ef4444'], ['#ff2d95', '#fff'], ['#4ade80', '#fde047'], ['#f97316', '#fff'], ['#a78bfa', '#22d3ee'], ['#ef4444'], ['#38bdf8'], ['#22c55e', '#ef4444', '#3b82f6', '#fde047']];
+const icono = (i) => {
+  const f = ICON[i], col = ICOL[i]; let s = '<svg viewBox="0 0 7 7" shape-rendering="crispEdges">';
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (f[y][x] === '#') s += `<rect x="${x + .08}" y="${y + .08}" width=".84" height=".84" rx=".18" fill="${y >= 5 && col[1] ? col[1] : f[7]}"/>`;
+  return s + '</svg>';
+};
+const EST = ['Tocá cualquier botón para empezar', '¡Preparate!', '', '¡Perdiste! Tocá un botón y jugás de nuevo'];
+const REPITE = { L: 1, R: 1, D: 1 };   // mantener apretado repite (flechas de costado y abajo)
+const $ = (id) => document.getElementById(id);
+let id = ''; try { id = localStorage.getItem('id') || ''; } catch (e) {}
+if (!id) { id = Math.random().toString(36).slice(2, 12); try { localStorage.setItem('id', id); } catch (e) {} }
+const nombreGuardado = () => { try { return localStorage.getItem('nombre') || ''; } catch (e) { return ''; } };
+$('nombre').value = nombreGuardado();
+let fase = '', ultimo = null, turnoSeg = 120, autoEntro = false, enFilaDesde = 0, posInicial = 0;
+
+const ver = (v) => document.querySelectorAll('.v').forEach((x) => x.classList.toggle('si', x.id === v));
+const pedir = (url) => fetch(url + (url.includes('?') ? '&' : '?') + 'id=' + id + '&_=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).catch(() => '');
+const vibrar = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const entrar = () => pedir('/fila?n=' + encodeURIComponent($('nombre').value.trim().slice(0, 10)));
+
+JUEGOS.forEach(([n], i) => { const b = document.createElement('button'); b.className = 'juego'; b.innerHTML = icono(i) + `<b>${n}</b>`; b.onclick = () => { vibrar(25); pedir('/j?g=' + i); }; $('juegos').appendChild(b); });
+$('nombre').addEventListener('change', () => { const n = $('nombre').value.trim().slice(0, 10); try { localStorage.setItem('nombre', n); } catch (e) {} entrar(); });
+$('salir').onclick = () => { autoEntro = true; pedir('/salir').then(actualizar); };
+$('otraVez').onclick = () => { entrar().then(actualizar); };
+
+// Joystick: el botón se manda apenas lo tocás
+document.querySelectorAll('[data-b]').forEach((b) => {
+  let t = null, d = null;
+  const mandar = () => pedir('/b?c=' + b.dataset.b);
+  const soltar = () => { clearTimeout(d); clearInterval(t); t = d = null; b.classList.remove('ap'); };
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (er) {}
+    b.classList.add('ap'); vibrar(10); mandar();
+    clearTimeout(d); clearInterval(t);
+    if (REPITE[b.dataset.b]) d = setTimeout(() => { t = setInterval(mandar, 110); }, 260);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => b.addEventListener(ev, soltar));
+});
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Mini matriz del encabezado (LEDs que se prenden)
+const minis = [...document.querySelectorAll('.mini')]; let fr = 0;
+function pintarMini() {
+  fr++;
+  minis.forEach((cv) => { const c = cv.getContext('2d'); const img = c.createImageData(15, 20);
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 15; x++) { const i = (y * 15 + x) * 4, h = (x * 12 + y * 8 + fr * 3) % 360, on = ((x + y * 3 + (fr >> 2)) % 7) < 2;
+      const [r, g, bb] = hsl(h, on ? .55 : .06); img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = bb; img.data[i + 3] = 255; }
+    c.putImageData(img, 0, 0); });
+}
+function hsl(h, l) { const a = Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; }
+setInterval(pintarMini, 90);
+
+// Confeti cuando te toca y cuando termina
+const cf = $('confeti'), cx = cf.getContext('2d'); let piezas = [];
+function confeti() { cf.width = innerWidth; cf.height = innerHeight; for (let i = 0; i < 90; i++) piezas.push({ x: Math.random() * cf.width, y: -20 - Math.random() * 200, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3, c: `hsl(${Math.random() * 360} 100% 60%)`, r: Math.random() * 6 }); }
+(function anim() { if (piezas.length) { cx.clearRect(0, 0, cf.width, cf.height); piezas.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += .05; p.r += .1; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-4, -2, 8, 4); cx.restore(); }); piezas = piezas.filter((p) => p.y < cf.height + 20); if (!piezas.length) cx.clearRect(0, 0, cf.width, cf.height); } requestAnimationFrame(anim); })();
+
+function pintar(e) {
+  turnoSeg = e.turno || turnoSeg;
+  if (e.f !== fase) {
+    if (e.f === 'elegir') { vibrar([220, 90, 220, 90, 400]); confeti(); }
+    if (e.f === 'fin' && fase === 'jugando') { vibrar(400); confeti(); }
+    if (e.f === 'fila') { enFilaDesde = Date.now(); posInicial = Math.max(1, e.pos); }
+    fase = e.f;
+  }
+  if (e.f === 'fuera' && !autoEntro) { autoEntro = true; entrar().then(actualizar); return; }
+  autoEntro = true;
+  if (e.f === 'fila' || e.f === 'fuera') {
+    if (e.f === 'fuera') { $('filaTit').textContent = 'No estás en la fila'; $('pos').textContent = '–'; $('posTxt').textContent = 'tocá abajo para entrar'; $('salir').textContent = 'Entrar a la fila'; $('salir').onclick = () => entrar().then(actualizar); }
+    else {
+      $('filaTit').textContent = e.pos === 0 ? '¡Ya casi!' : 'Estás en la fila';
+      $('pos').textContent = e.pos === 0 ? '1°' : e.pos + 1 + '°'; $('posTxt').textContent = e.pos === 0 ? 'sos el próximo' : 'tu lugar';
+      $('salir').textContent = 'Salir de la fila'; $('salir').onclick = () => { pedir('/salir').then(actualizar); };
+      const pct = 1 - Math.min(1, e.pos / Math.max(posInicial, 1));
+      $('arco').style.strokeDashoffset = String(276 * (1 - Math.max(.06, pct)));
+    }
+    const min = Math.max(1, Math.round((Math.max(e.pos, 0) * turnoSeg) / 60));
+    $('espera').textContent = e.pausa ? `El dueño está usando la matriz · seguís en ${e.pausa} s` : (e.f === 'fila' ? (e.pos === 0 ? 'Arranca en un momento. Tu celu vibra.' : `Te toca en unos ${min} min. Tu celu vibra.`) : '');
+    $('jugandoAhora').textContent = e.ahora ? `Ahora juega ${e.ahora}` : (e.n ? 'Preparando el próximo turno…' : 'No hay nadie jugando');
+    ver('vFila');
+  } else if (e.f === 'elegir') {
+    $('elegirResta').textContent = e.resta; ver('vElegir');
+  } else if (e.f === 'jugando') {
+    const j = JUEGOS[e.jg] || ['Juego', '🎮', ''];
+    $('nomJuego').textContent = j[0]; $('como').textContent = j[2];
+    $('puntos').textContent = e.gs === 0 ? '–' : e.pts; $('record').textContent = `récord ${e.rec}`;
+    const quedaPoco = e.otros > 0 && e.resta <= 15;
+    $('resta').textContent = e.otros > 0 ? `Te quedan ${mmss(e.resta)}` : 'Nadie espera: jugá tranqui';
+    $('otros').textContent = e.otros > 0 ? `${e.otros} esperando` : '';
+    $('tiempo').classList.toggle('poco', quedaPoco);
+    $('tiempoI').style.width = (e.otros > 0 ? Math.min(100, (e.resta / turnoSeg) * 100) : 100) + '%';
+    $('aviso').textContent = EST[e.gs] || '';
+    ver('vJugar');
+  } else if (e.f === 'fin') {
+    $('finTit').textContent = e.rmot || '¡Terminó tu turno!'; $('finPts').textContent = e.rpts; ver('vFin');
+  } else {
+    $('cerradoTit').textContent = e.f === 'apagada' ? 'La matriz está apagada' : 'La matriz no acepta jugadores ahora';
+    $('cerradoTxt').textContent = 'Probá en un rato. No cierres esta ventana.'; ver('vCerrado');
+  }
+}
+
+async function actualizar() {
+  const t = await pedir('/e');
+  try { const e = JSON.parse(t); ultimo = e; pintar(e); } catch (er) { if (!ultimo) ver('vCarga'); }
+}
+actualizar();
+setInterval(actualizar, 700);
+</script>
+</body>
+</html>

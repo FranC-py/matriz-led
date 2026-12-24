@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Jugar en la matriz</title>
+<meta name="theme-color" content="#0b0b12">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--f:#0b0b12;--t:#171726;--b:#2a2a40;--x:#f2f2f7;--s:#9a9ab0;--a:#ff2d95;--c:#22d3ee;--y:#facc15}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;background:var(--f);color:var(--x);font:16px/1.35 system-ui,-apple-system,Roboto,sans-serif;height:100%}
+body{padding:max(14px,env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.v{display:none;flex:1;flex-direction:column}
+.v.si{display:flex}
+h1{font-size:30px;line-height:1.05;margin:6px 0 6px;letter-spacing:-.02em}
+p{margin:0 0 12px;color:var(--s)}
+.caja{background:var(--t);border:1px solid var(--b);border-radius:18px;padding:16px;margin-bottom:14px}
+input{width:100%;font:inherit;font-size:20px;font-weight:700;text-transform:uppercase;padding:14px;border-radius:12px;border:1px solid var(--b);background:#0e0e18;color:var(--x);outline:none;-webkit-user-select:text;user-select:text}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.g{width:100%;padding:19px;border-radius:16px;background:var(--a);color:#fff;font-size:21px;font-weight:800;margin-top:12px}
+.g.sec{background:#26263c;font-size:17px;padding:15px}
+.num{font-size:84px;font-weight:900;line-height:1;color:var(--c);margin:8px 0}
+.lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lista button{padding:16px 12px;border-radius:14px;background:#22223a;font-size:17px;font-weight:700;text-align:left}
+.lista button:active{background:var(--a)}
+.barra{height:10px;border-radius:5px;background:#22223a;overflow:hidden;margin:8px 0 4px}
+.barra i{display:block;height:100%;background:var(--c);width:100%;transition:width .9s linear}
+.barra.poco i{background:var(--y)}
+.fila2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fila2 b{font-size:22px}
+.chico{font-size:14px;color:var(--s)}
+#pad{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;touch-action:none;min-height:260px}
+.cruz{display:grid;grid-template-columns:repeat(3,68px);grid-template-rows:repeat(3,68px);gap:6px}
+.cruz button,.btA{background:#1f1f33;border:1px solid var(--b);border-radius:16px;font-size:28px;touch-action:none}
+.cruz .u{grid-column:2;grid-row:1}.cruz .l{grid-column:1;grid-row:2}.cruz .r{grid-column:3;grid-row:2}.cruz .d{grid-column:2;grid-row:3}
+.btA{width:112px;height:112px;border-radius:50%;background:#4a1e42;border:2px solid var(--a);color:#ffd6f5;font-size:36px;font-weight:900}
+.ap{transform:scale(.93);filter:brightness(1.5)}
+#aviso{min-height:22px;font-weight:700;color:var(--y);text-align:center;margin-top:4px}
+</style>
+</head>
+<body>
+
+<div class="v" id="vCarga"><h1>Conectando…</h1><p id="cargaTxt">Buscando la matriz</p></div>
+
+<div class="v" id="vFuera">
+  <h1>🎮 Jugá en la matriz</h1>
+  <p id="txtAhora">Hay turnos: cuando sea el tuyo, tu celu se vuelve un joystick.</p>
+  <div class="caja">
+    <input id="nombre" maxlength="10" placeholder="Tu nombre (opcional)" autocomplete="off">
+    <button class="g" id="entrar">Quiero jugar</button>
+  </div>
+</div>
+
+<div class="v" id="vFila">
+  <p>Tu lugar en la fila</p>
+  <div class="num" id="pos">2</div>
+  <p id="espera"></p>
+  <div class="caja"><p style="margin:0" id="jugandoAhora"></p></div>
+  <div class="caja">
+    <p style="margin-bottom:8px">Tu nombre aparece en la matriz cuando te toca</p>
+    <input id="nombre2" maxlength="10" placeholder="Tu nombre" autocomplete="off">
+  </div>
+  <p class="chico">Dejá esta pantalla abierta: cuando te toque, vibra.</p>
+  <button class="g sec" id="salir">Salir de la fila</button>
+</div>
+
+<div class="v" id="vElegir">
+  <h1>¡Te toca! 🎉</h1>
+  <p>Elegí un juego · <b id="elegirResta">15</b> s</p>
+  <div class="lista" id="juegos"></div>
+</div>
+
+<div class="v" id="vJugar">
+  <div class="fila2"><b id="nomJuego">Tetris</b><span id="puntos" class="chico"></span></div>
+  <div class="barra" id="barra"><i id="barraI"></i></div>
+  <div class="fila2 chico"><span id="como"></span><span id="resta"></span></div>
+  <div id="aviso"></div>
+  <button class="g sec" id="btDirecto" hidden>⚡ Conectar joystick directo (sin demora)</button>
+  <div id="modo" class="chico" style="text-align:center;margin-top:6px"></div>
+  <div id="pad">
+    <div class="cruz">
+      <button class="u" data-b="U">▲</button><button class="l" data-b="L">◀</button>
+      <button class="r" data-b="R">▶</button><button class="d" data-b="D">▼</button>
+    </div>
+    <button class="btA" data-b="A">A</button>
+  </div>
+</div>
+
+<div class="v" id="vFin">
+  <h1 id="finTit">¡Terminó tu turno!</h1>
+  <div class="num" id="finPts">0</div>
+  <p>puntos</p>
+  <button class="g" id="otraVez">Volver a la fila</button>
+</div>
+
+<div class="v" id="vCerrado"><h1>😴</h1><h1 id="cerradoTit">La matriz no acepta jugadores ahora</h1><p id="cerradoTxt">Probá en un rato.</p></div>
+
+<script>
+// Cliente MQTT mínimo sobre WebSocket (sirve igual en la app y en la página de los invitados).
+// Solo lo necesario: conectar, suscribirse, publicar (QoS 0) y ping. Sin librerías.
+
+const SERVIDORES = [
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt',
+];
+
+const utf8 = (s) => {
+  const out = [];
+  for (const ch of s) {
+    let c = ch.codePointAt(0);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
+};
+const deUtf8 = (b, i = 0, fin = b.length) => {
+  let s = '';
+  while (i < fin) {
+    const c = b[i++];
+    if (c < 0x80) s += String.fromCharCode(c);
+    else if (c < 0xe0) s += String.fromCharCode(((c & 31) << 6) | (b[i++] & 63));
+    else if (c < 0xf0) s += String.fromCharCode(((c & 15) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63));
+    else { const cp = ((c & 7) << 18) | ((b[i++] & 63) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63); s += String.fromCodePoint(cp); }
+  }
+  return s;
+};
+const largo = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; };
+const cadena = (s) => { const b = utf8(s); return [b.length >> 8, b.length & 255, ...b]; };
+const paquete = (tipo, cuerpo) => new Uint8Array([tipo, ...largo(cuerpo.length), ...cuerpo]);
+
+// alMensaje(topico, texto) · alEstado(conectado)
+function crearCliente(url, { alMensaje, alEstado, keepalive = 60 } = {}) {
+  let ws = null, listo = false, idPaq = 1, buffer = [];
+  const subs = new Set();
+  const id = 'm' + Math.random().toString(36).slice(2, 12);
+
+  const mandar = (bytes) => { try { if (ws && ws.readyState === 1) ws.send(bytes.buffer ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : bytes); } catch (e) {} };
+  const suscribir = (t) => { const p = idPaq++ & 0xffff || 1; mandar(paquete(0x82, [p >> 8, p & 255, ...cadena(t), 0])); };
+
+  const procesar = (b) => {
+    buffer.push(...b);
+    while (buffer.length >= 2) {
+      let mult = 1, n = 0, i = 1, d;
+      do { if (i >= buffer.length) return; d = buffer[i++]; n += (d & 127) * mult; mult *= 128; } while (d & 128);
+      if (buffer.length < i + n) return;
+      const tipo = buffer[0] >> 4, cuerpo = buffer.slice(i, i + n);
+      buffer = buffer.slice(i + n);
+      if (tipo === 2) {                    // CONNACK
+        if (cuerpo[1] === 0) { listo = true; subs.forEach(suscribir); alEstado && alEstado(true); }
+      } else if (tipo === 3) {             // PUBLISH (QoS 0)
+        const lt = (cuerpo[0] << 8) | cuerpo[1];
+        const topico = deUtf8(cuerpo, 2, 2 + lt);
+        alMensaje && alMensaje(topico, deUtf8(cuerpo, 2 + lt));
+      }
+    }
+  };
+
+  const conectar = () => {
+    try { ws = new WebSocket(url, ['mqtt']); } catch (e) { alEstado && alEstado(false); return; }
+    ws.binaryType = 'arraybuffer';
+    buffer = []; listo = false;
+    ws.onopen = () => mandar(paquete(0x10, [...cadena('MQTT'), 4, 2, keepalive >> 8, keepalive & 255, ...cadena(id)]));
+    ws.onmessage = (ev) => { if (typeof ev.data !== 'string') procesar(new Uint8Array(ev.data)); };
+    ws.onclose = ws.onerror = () => { if (listo || ws) { listo = false; ws = null; alEstado && alEstado(false); } };
+  };
+  conectar();
+
+  return {
+    get conectado() { return listo; },
+    suscribir: (t) => { subs.add(t); if (listo) suscribir(t); },
+    publicar: (t, texto) => { if (listo) mandar(paquete(0x30, [...cadena(t), ...utf8(texto)])); },
+    ping: () => { if (listo) mandar(new Uint8Array([0xc0, 0])); },
+    reconectar: () => { if (!ws) conectar(); },
+    cerrar: () => { const w = ws; ws = null; listo = false; try { w && w.close(); } catch (e) {} },
+  };
+}
+
+const JUEGOS = [["Tetris","🧱","◀ ▶ mover · ▲ rotar · ▼ bajar · A soltar"],["Dino","🦖","▲ o A para saltar"],["Snake","🐍","Flechas para doblar · el borde mata"],["Pong","🏓","◀ ▶ mové tu paleta celeste · ganá 5 antes que la máquina"],["Flappy","🐤","▲ o A para aletear"],["Breakout","🧨","◀ ▶ mover la paleta · rompé todos los ladrillos"],["Invasores","👽","◀ ▶ mover · ▲ o A disparar"],["Carrera","🏎️","◀ ▶ cambiar de carril"],["Stacker","🗼","A o ▲ para frenar la fila · llegá arriba de todo"],["Simón","🟩","Repetí la secuencia con las flechas"]];
+const EST = ['tocá cualquier botón para empezar', '¡preparate!', '', '¡perdiste! tocá un botón para jugar otra vez'];
+const $ = (id) => document.getElementById(id);
+let id = '';
+try { id = localStorage.getItem('id') || ''; } catch (e) {}
+if (!id) { id = Math.random().toString(36).slice(2, 12); try { localStorage.setItem('id', id); } catch (e) {} }
+try { $('nombre').value = $('nombre2').value = localStorage.getItem('nombre') || ''; } catch (e) {}
+let autoEntro = false;   // al abrir la página entrás a la fila solo, sin tocar nada
+let fase = '', ultimo = null, turnoSeg = 120;
+
+const ver = (v) => { document.querySelectorAll('.v').forEach((x) => x.classList.toggle('si', x.id === v)); };
+// ---- Conexión: por internet, a través de la app del dueño ----
+const SALA = new URLSearchParams(location.hash.slice(1)).get('j') || (() => { try { return localStorage.getItem('sala'); } catch (e) { return null; } })() || '';
+try { if (SALA) localStorage.setItem('sala', SALA); } catch (e) {}
+let cli = null, srv = 0, ultimaRespuesta = 0, conectadoDesde = 0;
+const enviar = (m) => { if (cli && cli.conectado) cli.publicar(`mled/${SALA}/in`, JSON.stringify({ ...m, id })); };
+function conectar() {
+  const url = SERVIDORES[srv % SERVIDORES.length];
+  cli = crearCliente(url, {
+    keepalive: 30,
+    alEstado: (ok) => {
+      if (ok) { conectadoDesde = Date.now(); cli.suscribir(`mled/${SALA}/o/${id}`); enviar({ t: 'hb' }); }
+    },
+    alMensaje: (t, texto) => { try { const e = JSON.parse(texto); ultimaRespuesta = Date.now(); ultimo = e; pintar(e); } catch (er) {} },
+  });
+}
+const nombre = () => { try { return localStorage.getItem('nombre') || ''; } catch (e) { return ''; } };
+const vibrar = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+// ---- Joystick directo por Bluetooth: los botones van a la matriz sin pasar por internet ----
+const SERV_BT = '6e5a0001-3c1f-4b8e-9d2a-7a1c0f4b2e10', CAR_BT = '6e5a0009-3c1f-4b8e-9d2a-7a1c0f4b2e10';
+let dispBT = null, carBT = null, toques = 0;
+const hayBT = !!navigator.bluetooth;
+async function conectarBT() {
+  if (!hayBT || carBT) return;
+  try {
+    // Pedir el dispositivo tiene que pasar en el mismo toque (si ya se eligió antes, no vuelve a preguntar)
+    if (!dispBT) {
+      dispBT = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERV_BT] }] });
+      dispBT.addEventListener('gattserverdisconnected', () => { carBT = null; pintarModo(); });
+    }
+    const g = await dispBT.gatt.connect();
+    carBT = await (await g.getPrimaryService(SERV_BT)).getCharacteristic(CAR_BT);
+    vibrar(40);
+  } catch (e) { carBT = null; }
+  pintarModo();
+}
+const soltarBT = () => { try { if (dispBT && dispBT.gatt.connected) dispBT.gatt.disconnect(); } catch (e) {} carBT = null; };
+const pintarModo = () => {
+  $('btDirecto').hidden = !hayBT || !!carBT || fase !== 'jugando';
+  $('modo').textContent = carBT ? '🟢 Joystick directo por Bluetooth' : (hayBT ? '🌐 Por internet (con demora): tocá el botón de arriba' : '🌐 Por internet');
+};
+$('btDirecto').onclick = () => conectarBT();
+
+JUEGOS.forEach(([n, ic], i) => { const b = document.createElement('button'); b.textContent = `${ic} ${n}`; b.onclick = () => { enviar({ t: 'g', g: i }); vibrar(20); conectarBT(); }; $('juegos').appendChild(b); });
+
+$('entrar').onclick = async () => {
+  const n = $('nombre').value.trim().slice(0, 10);
+  try { localStorage.setItem('nombre', n); } catch (e) {}
+  enviar({ t: 'fila', n });
+};
+$('nombre2').addEventListener('change', () => {
+  const n = $('nombre2').value.trim().slice(0, 10);
+  try { localStorage.setItem('nombre', n); } catch (e) {}
+  $('nombre').value = n;
+  enviar({ t: 'fila', n });
+});
+$('salir').onclick = () => { autoEntro = true; enviar({ t: 'salir' }); };
+$('otraVez').onclick = () => $('entrar').onclick();
+
+// Botones del joystick: al apoyar el dedo se manda; mantener apretado repite (menos el A)
+document.querySelectorAll('#pad [data-b]').forEach((b) => {
+  let t = null;
+  const mandar = () => {
+    toques++;
+    if (carBT) carBT.writeValueWithoutResponse(new Uint8Array([b.dataset.b.charCodeAt(0)])).catch(() => { carBT = null; pintarModo(); enviar({ t: 'b', c: b.dataset.b }); });
+    else enviar({ t: 'b', c: b.dataset.b });
+  };
+  const soltar = () => { clearInterval(t); t = null; b.classList.remove('ap'); };
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); b.setPointerCapture && b.setPointerCapture(e.pointerId);
+    b.classList.add('ap'); vibrar(12); mandar();
+    clearInterval(t); if (b.dataset.b !== 'A') t = setInterval(mandar, 120);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, soltar));
+});
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function pintar(e) {
+  turnoSeg = e.turno || turnoSeg;
+  if (e.f !== fase && fase === 'jugando' && e.f !== 'jugando') soltarBT();   // terminó el turno: libera el lugar
+  if (e.f !== fase) {
+    if (e.f === 'elegir') vibrar([200, 100, 200, 100, 300]);
+    if (e.f === 'fin' && fase === 'jugando') vibrar(400);
+    fase = e.f;
+  }
+  if (e.f === 'llena') { $('cerradoTit').textContent = 'La fila está llena'; $('cerradoTxt').textContent = 'Probá en un rato.'; ver('vCerrado'); return; }
+  if (e.f === 'fuera' && !autoEntro) { autoEntro = true; $('entrar').onclick(); return; }
+  autoEntro = true;
+  if (e.f === 'fuera') {
+    $('txtAhora').textContent = e.ahora ? `Ahora juega ${e.ahora}${e.n > 1 ? ` · ${e.n - 1} esperando` : ''}.` : (e.n ? `${e.n} en la fila.` : 'No hay nadie jugando: ¡entrás directo!');
+    ver('vFuera');
+  } else if (e.f === 'fila') {
+    $('pos').textContent = e.pos === 0 ? '¡Ya!' : e.pos;
+    const min = Math.max(1, Math.round((e.pos * turnoSeg) / 60));
+    $('espera').textContent = e.pausa ? `El dueño está usando la matriz (${e.pausa} s)` : (e.pos === 0 ? 'Arranca en un momento' : `Tu turno en unos ${min} min`);
+    $('jugandoAhora').textContent = e.ahora ? `Ahora juega ${e.ahora}` : 'Preparando el próximo turno…';
+    ver('vFila');
+  } else if (e.f === 'elegir') {
+    $('elegirResta').textContent = e.resta;
+    ver('vElegir');
+  } else if (e.f === 'jugando') {
+    const j = JUEGOS[e.jg] || ['Juego', '🎮', ''];
+    $('nomJuego').textContent = `${j[1]} ${j[0]}`;
+    $('como').textContent = j[2];
+    $('puntos').textContent = `${e.pts} pts · récord ${e.rec}`;
+    const quedaPoco = e.otros > 0 && e.resta <= 15;
+    $('resta').textContent = e.otros > 0 ? `te quedan ${mmss(e.resta)}` : 'nadie espera: jugá tranqui';
+    $('barra').classList.toggle('poco', quedaPoco);
+    $('barraI').style.width = (e.otros > 0 ? Math.min(100, (e.resta / turnoSeg) * 100) : 100) + '%';
+    $('aviso').textContent = EST[e.gs] || '';
+    ver('vJugar');
+    pintarModo();
+  } else if (e.f === 'fin') {
+    $('finTit').textContent = e.rmot || '¡Terminó tu turno!';
+    $('finPts').textContent = e.rpts;
+    ver('vFin');
+  } else {
+    $('cerradoTit').textContent = e.f === 'apagada' ? 'La matriz está apagada o desconectada' : 'La matriz no acepta jugadores ahora';
+    $('cerradoTxt').textContent = 'Probá en un rato.';
+    ver('vCerrado');
+  }
+}
+
+// Cada segundo: "sigo acá" (así no pierde el lugar) y control de que la matriz responda
+setInterval(() => {
+  if (!SALA) { $('cerradoTit').textContent = 'Escaneá el QR de la matriz'; $('cerradoTxt').textContent = ''; ver('vCerrado'); return; }
+  if (!cli || !cli.conectado) {
+    if (cli && Date.now() - conectadoDesde > 5000) { cli.cerrar(); cli = null; srv++; }   // probar el otro servidor
+    if (!cli) { conectadoDesde = Date.now(); conectar(); }
+    if (!ultimo) $('cargaTxt').textContent = navigator.onLine === false ? 'Sin internet: activá los datos' : 'Buscando la matriz…';
+    return;
+  }
+  enviar({ t: 'hb', tq: toques });
+  if (Date.now() - ultimaRespuesta > 6000 && Date.now() - conectadoDesde > 6000) {
+    $('cerradoTit').textContent = 'La matriz no responde';
+    $('cerradoTxt').textContent = 'El dueño tiene que tener la app abierta, con internet y conectada a la matriz.';
+    ver('vCerrado');
+  }
+}, 1000);
+ver('vCarga');
+conectar();
+</script>
+</body>
+</html>

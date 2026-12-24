@@ -1,0 +1,7 @@
+node_modules/
+.expo/
+dist/
+ios/
+*.jks
+# (android/ y debug.keystore SÍ van al repo: la nube compila con ese mismo certificado
+#  para que las actualizaciones se instalen encima de la app que ya tenés)

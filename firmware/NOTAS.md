@@ -1,0 +1,1 @@
+- Limitador de corriente corregido con las pruebas reales: a mucha corriente la matriz consume menos que lo lineal (caída de tensión). Ahora el límite elegido es el real.

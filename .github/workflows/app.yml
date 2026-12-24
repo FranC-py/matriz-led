@@ -1,0 +1,56 @@
+# Compila la app Android (APK) en la nube y la publica (Releases app-vX.Y.Z) para que se actualice sola.
+# Se publica solo si VERSION_APP (app/src/version.js) es una versión nueva.
+# Firma con app/android/app/debug.keystore: el mismo certificado que la app instalada.
+name: App
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+    inputs:
+      pisar:
+        description: 'Volver a publicar aunque esa versión ya exista'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: app
+  cancel-in-progress: false
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Dependencias
+        run: npm ci || npm install
+      - name: Versión
+        run: python3 publicar_app.py sync
+      - name: Compilar APK
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../../MatrizLED.apk
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOLO_SI_NUEVA: ${{ github.event.inputs.pisar == 'true' && '0' || '1' }}
+        run: python3 publicar_app.py publicar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MatrizLED-apk
+          path: MatrizLED.apk

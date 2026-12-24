@@ -1,0 +1,12 @@
+node_modules/
+.pio/
+build/
+.gradle/
+.cxx/
+*.apk
+capturas/
+fuente.tgz
+log_*.txt
+adb_log*.txt
+__pycache__/
+local.properties

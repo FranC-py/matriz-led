@@ -1,0 +1,120 @@
+{
+  "folders": [
+    {
+      "name": "firmware",
+      "path": "firmware"
+    },
+    {
+      "name": "app",
+      "path": "app"
+    }
+  ],
+  "settings": {},
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Apagar la computadora (en 1 minuto)",
+        "type": "shell",
+        "command": "shutdown /s /t 60",
+        "options": {
+          "cwd": "${workspaceFolder:firmware}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Micrófono: diagnóstico desde la PC (Bluetooth)",
+        "type": "shell",
+        "command": "& \"$env:USERPROFILE\\.platformio\\penv\\Scripts\\python.exe\" -m pip install -q bleak; & \"$env:USERPROFILE\\.platformio\\penv\\Scripts\\python.exe\" ..\\diag_mic.py",
+        "options": {
+          "cwd": "${workspaceFolder:firmware}",
+          "shell": {
+            "executable": "powershell.exe"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Preparar PlatformIO para ESP32-C6",
+        "type": "shell",
+        "command": "cmd /c ..\\preparar_platformio.bat",
+        "options": {
+          "cwd": "${workspaceFolder:firmware}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Web invitados: publicar página (QR)",
+        "type": "shell",
+        "command": "& \"$env:USERPROFILE\\.platformio\\penv\\Scripts\\python.exe\" ..\\web\\publicar_web.py",
+        "options": {
+          "cwd": "${workspaceFolder:firmware}",
+          "shell": {
+            "executable": "powershell.exe"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Firmware: compilar y publicar (para OTA)",
+        "type": "shell",
+        "command": "$env:PLATFORMIO_OFFLINE='1'; & \"$env:USERPROFILE\\.platformio\\penv\\Scripts\\pio.exe\" run",
+        "options": {
+          "cwd": "${workspaceFolder:firmware}",
+          "shell": {
+            "executable": "powershell.exe"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Firmware: compilar y subir por USB",
+        "type": "shell",
+        "command": "$env:PLATFORMIO_OFFLINE='1'; & \"$env:USERPROFILE\\.platformio\\penv\\Scripts\\pio.exe\" run -t upload",
+        "options": {
+          "cwd": "${workspaceFolder:firmware}",
+          "shell": {
+            "executable": "powershell.exe"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "App: compilar y publicar actualización",
+        "type": "shell",
+        "command": "cmd /c ..\\compilar_app.bat",
+        "options": {
+          "cwd": "${workspaceFolder:app}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "App: compilar, publicar e instalar por USB",
+        "type": "shell",
+        "command": "cmd /c ..\\compilar_app.bat instalar",
+        "options": {
+          "cwd": "${workspaceFolder:app}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "App: solo instalar el APK por USB",
+        "type": "shell",
+        "command": "cmd /c ..\\instalar_app.bat",
+        "options": {
+          "cwd": "${workspaceFolder:app}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Celular: ejecutar comandos ADB (capturas)",
+        "type": "shell",
+        "command": "cmd /c ..\\adb_tour.bat",
+        "options": {
+          "cwd": "${workspaceFolder:app}"
+        },
+        "problemMatcher": []
+      }
+    ]
+  }
+}
