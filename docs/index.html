@@ -76,6 +76,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <div class="barra" id="barra"><i id="barraI"></i></div>
   <div class="fila2 chico"><span id="como"></span><span id="resta"></span></div>
   <div id="aviso"></div>
+  <button class="g sec" id="btDirecto" hidden>⚡ Conectar joystick directo (sin demora)</button>
+  <div id="modo" class="chico" style="text-align:center;margin-top:6px"></div>
   <div id="pad">
     <div class="cruz">
       <button class="u" data-b="U">▲</button><button class="l" data-b="L">◀</button>
@@ -206,7 +208,32 @@ const nombre = () => { try { return localStorage.getItem('nombre') || ''; } catc
 const vibrar = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-JUEGOS.forEach(([n, ic], i) => { const b = document.createElement('button'); b.textContent = `${ic} ${n}`; b.onclick = () => { enviar({ t: 'g', g: i }); vibrar(20); }; $('juegos').appendChild(b); });
+// ---- Joystick directo por Bluetooth: los botones van a la matriz sin pasar por internet ----
+const SERV_BT = '6e5a0001-3c1f-4b8e-9d2a-7a1c0f4b2e10', CAR_BT = '6e5a0009-3c1f-4b8e-9d2a-7a1c0f4b2e10';
+let dispBT = null, carBT = null, toques = 0;
+const hayBT = !!navigator.bluetooth;
+async function conectarBT() {
+  if (!hayBT || carBT) return;
+  try {
+    // Pedir el dispositivo tiene que pasar en el mismo toque (si ya se eligió antes, no vuelve a preguntar)
+    if (!dispBT) {
+      dispBT = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERV_BT] }] });
+      dispBT.addEventListener('gattserverdisconnected', () => { carBT = null; pintarModo(); });
+    }
+    const g = await dispBT.gatt.connect();
+    carBT = await (await g.getPrimaryService(SERV_BT)).getCharacteristic(CAR_BT);
+    vibrar(40);
+  } catch (e) { carBT = null; }
+  pintarModo();
+}
+const soltarBT = () => { try { if (dispBT && dispBT.gatt.connected) dispBT.gatt.disconnect(); } catch (e) {} carBT = null; };
+const pintarModo = () => {
+  $('btDirecto').hidden = !hayBT || !!carBT || fase !== 'jugando';
+  $('modo').textContent = carBT ? '🟢 Joystick directo por Bluetooth' : (hayBT ? '🌐 Por internet (con demora): tocá el botón de arriba' : '🌐 Por internet');
+};
+$('btDirecto').onclick = () => conectarBT();
+
+JUEGOS.forEach(([n, ic], i) => { const b = document.createElement('button'); b.textContent = `${ic} ${n}`; b.onclick = () => { enviar({ t: 'g', g: i }); vibrar(20); conectarBT(); }; $('juegos').appendChild(b); });
 
 $('entrar').onclick = async () => {
   const n = $('nombre').value.trim().slice(0, 10);
@@ -225,7 +252,11 @@ $('otraVez').onclick = () => $('entrar').onclick();
 // Botones del joystick: al apoyar el dedo se manda; mantener apretado repite (menos el A)
 document.querySelectorAll('#pad [data-b]').forEach((b) => {
   let t = null;
-  const mandar = () => enviar({ t: 'b', c: b.dataset.b });
+  const mandar = () => {
+    toques++;
+    if (carBT) carBT.writeValueWithoutResponse(new Uint8Array([b.dataset.b.charCodeAt(0)])).catch(() => { carBT = null; pintarModo(); enviar({ t: 'b', c: b.dataset.b }); });
+    else enviar({ t: 'b', c: b.dataset.b });
+  };
   const soltar = () => { clearInterval(t); t = null; b.classList.remove('ap'); };
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault(); b.setPointerCapture && b.setPointerCapture(e.pointerId);
@@ -238,6 +269,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function pintar(e) {
   turnoSeg = e.turno || turnoSeg;
+  if (e.f !== fase && fase === 'jugando' && e.f !== 'jugando') soltarBT();   // terminó el turno: libera el lugar
   if (e.f !== fase) {
     if (e.f === 'elegir') vibrar([200, 100, 200, 100, 300]);
     if (e.f === 'fin' && fase === 'jugando') vibrar(400);
@@ -269,6 +301,7 @@ function pintar(e) {
     $('barraI').style.width = (e.otros > 0 ? Math.min(100, (e.resta / turnoSeg) * 100) : 100) + '%';
     $('aviso').textContent = EST[e.gs] || '';
     ver('vJugar');
+    pintarModo();
   } else if (e.f === 'fin') {
     $('finTit').textContent = e.rmot || '¡Terminó tu turno!';
     $('finPts').textContent = e.rpts;
@@ -289,7 +322,7 @@ setInterval(() => {
     if (!ultimo) $('cargaTxt').textContent = navigator.onLine === false ? 'Sin internet: activá los datos' : 'Buscando la matriz…';
     return;
   }
-  enviar({ t: 'hb' });
+  enviar({ t: 'hb', tq: toques });
   if (Date.now() - ultimaRespuesta > 6000 && Date.now() - conectadoDesde > 6000) {
     $('cerradoTit').textContent = 'La matriz no responde';
     $('cerradoTxt').textContent = 'El dueño tiene que tener la app abierta, con internet y conectada a la matriz.';
