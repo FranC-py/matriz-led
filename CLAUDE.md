@@ -6,7 +6,7 @@ La compu de él queda APAGADA durante el viaje: todo se hace desde acá y se com
 
 ## Cómo se trabaja sin la compu (lo más importante)
 
-1. Editás el código en este repo y hacés `git push` a `main`.
+1. Editás el código en este repo y hacés `git push` a `main` (la app de Claude en GitHub tiene permiso desde el 25/12/2026).
 2. GitHub Actions compila solo (`.github/workflows/firmware.yml` y `app.yml`). Mirá el resultado con
    `gh run list -R FranC-py/matriz-led` / `gh run view <id> --log-failed`.
 3. **Solo se publica si subiste la versión**:
