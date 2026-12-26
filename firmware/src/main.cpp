@@ -14,7 +14,7 @@
 #include "panel.h"
 #include "invitados.h"
 
-const char* VERSION_FIRMWARE = "1.10.6";
+const char* VERSION_FIRMWARE = "1.10.7";
 
 // ---------------- Hardware ----------------
 #define PIN_DATOS   23    // D5 -> 74ACT245 -> DIN

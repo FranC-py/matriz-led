@@ -1,1 +1,2 @@
-- Invitados: botón "Elegir otro juego" en el joystick (vuelve a la lista sin salir de la página; el tiempo del turno sigue).
+- Invitados: el joystick ahora es horizontal (cruz a la izquierda, A a la derecha). Si el celu está parado o con la rotación bloqueada, se gira solo.
+- Botón "Elegir otro juego" mientras se juega.

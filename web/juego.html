@@ -66,14 +66,22 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .tiempo i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--c),#7cf);border-radius:4px;transition:width .8s linear}
 .tiempo.poco i{background:linear-gradient(90deg,var(--y),#f97316)}
 .estado{display:flex;justify-content:space-between;font-size:13px;color:var(--s)}
-.aviso{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;color:var(--y);font-size:15px;margin-top:6px}
-.pad{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;touch-action:none;min-height:250px}
-.cruz{position:relative;width:min(46vw,210px);aspect-ratio:1}
+.aviso{min-height:28px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;color:var(--y);font-size:15px;margin-top:6px}
+.pad{touch-action:none}
+/* Jugando: SIEMPRE horizontal. Si el celu está parado (o tiene la rotación bloqueada), esta pantalla
+   se gira 90° sola: se agarra el celu acostado como un joystick. --W/--H/--AL los pone el script. */
+#vJugar{animation:none;position:fixed;inset:0;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--f)}
+html.girar #vJugar{inset:auto;top:0;left:var(--W);width:var(--H);height:var(--W);transform-origin:0 0;transform:rotate(90deg);padding:12px 22px}
+.hz{flex:1;display:flex;align-items:center;gap:14px;min-height:0}
+.lado{flex:none;display:flex;align-items:center;justify-content:center}
+.medio{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.medio .volver{margin-top:8px}
+.cruz{position:relative;width:min(calc(var(--AL,380px) * .62),240px);aspect-ratio:1}
 .cruz::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#1a1a2a 0,#0e0e18 70%);border:1px solid var(--b)}
 .cruz button{position:absolute;width:34%;height:34%;border-radius:16px;background:linear-gradient(180deg,#2a2a40,#1c1c2c);border:1px solid #33334d;box-shadow:inset 0 1px 0 #ffffff14,0 4px 10px #0008;display:flex;align-items:center;justify-content:center;touch-action:none}
 .cruz button svg{width:42%;height:42%;fill:#c9c9e0}
 .cruz .u{left:33%;top:3%}.cruz .d{left:33%;bottom:3%}.cruz .l{left:3%;top:33%}.cruz .r{right:3%;top:33%}
-.btnA{width:min(34vw,140px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8cc9,var(--a) 55%,#a3105a);color:#fff;font-size:44px;font-weight:900;box-shadow:0 10px 30px -6px #ff2d95aa,inset 0 -6px 0 #0003,inset 0 2px 0 #fff6;touch-action:none}
+.btnA{width:min(calc(var(--AL,380px) * .4),150px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8cc9,var(--a) 55%,#a3105a);color:#fff;font-size:44px;font-weight:900;box-shadow:0 10px 30px -6px #ff2d95aa,inset 0 -6px 0 #0003,inset 0 2px 0 #fff6;touch-action:none}
 .ap{transform:scale(.9);filter:brightness(1.45)}
 /* Fin */
 .grande{font-size:110px;font-weight:950;line-height:1;letter-spacing:-.05em;color:var(--c);text-align:center;margin-top:24px;text-shadow:0 0 40px #22d3ee66}
@@ -110,20 +118,22 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 </div>
 
 <div class="v" id="vJugar">
-  <div class="barra"><div class="t"><b id="nomJuego">Tetris</b><span id="como"></span></div><div class="pts"><b id="puntos">0</b><span id="record">récord 0</span></div></div>
-  <div class="tiempo" id="tiempo"><i id="tiempoI"></i></div>
-  <div class="estado"><span id="resta"></span><span id="otros"></span></div>
-  <div class="aviso" id="aviso"></div>
-  <div class="pad">
-    <div class="cruz">
+  <div class="hz">
+    <div class="lado"><div class="cruz pad">
       <button class="u" data-b="U"><svg viewBox="0 0 10 10"><path d="M5 1 9 8H1z"/></svg></button>
       <button class="l" data-b="L"><svg viewBox="0 0 10 10"><path d="M1 5 8 1v8z"/></svg></button>
       <button class="r" data-b="R"><svg viewBox="0 0 10 10"><path d="M9 5 2 9V1z"/></svg></button>
       <button class="d" data-b="D"><svg viewBox="0 0 10 10"><path d="M5 9 1 2h8z"/></svg></button>
+    </div></div>
+    <div class="medio">
+      <div class="barra"><div class="t"><b id="nomJuego">Tetris</b><span id="como"></span></div><div class="pts"><b id="puntos">0</b><span id="record">récord 0</span></div></div>
+      <div class="tiempo" id="tiempo"><i id="tiempoI"></i></div>
+      <div class="estado"><span id="resta"></span><span id="otros"></span></div>
+      <div class="aviso" id="aviso"></div>
+      <button class="volver" id="volver">⟵ Elegir otro juego</button>
     </div>
-    <button class="btnA" data-b="A">A</button>
+    <div class="lado"><button class="btnA pad" data-b="A">A</button></div>
   </div>
-  <button class="volver" id="volver">⟵ Elegir otro juego</button>
 </div>
 
 <div class="v" id="vFin">
@@ -170,7 +180,14 @@ const nombreGuardado = () => { try { return localStorage.getItem('nombre') || ''
 $('nombre').value = nombreGuardado();
 let fase = '', ultimo = null, turnoSeg = 120, autoEntro = false, enFilaDesde = 0, posInicial = 0;
 
-const ver = (v) => document.querySelectorAll('.v').forEach((x) => x.classList.toggle('si', x.id === v));
+let vista = '';
+const medir = () => {
+  const W = window.innerWidth, H = window.innerHeight, r = document.documentElement.style;
+  r.setProperty('--W', W + 'px'); r.setProperty('--H', H + 'px'); r.setProperty('--AL', Math.min(W, H) + 'px');
+  document.documentElement.classList.toggle('girar', vista === 'vJugar' && H > W);
+};
+window.addEventListener('resize', medir); window.addEventListener('orientationchange', () => setTimeout(medir, 200));
+const ver = (v) => { vista = v; document.querySelectorAll('.v').forEach((x) => x.classList.toggle('si', x.id === v)); medir(); };
 const pedir = (url) => fetch(url + (url.includes('?') ? '&' : '?') + 'id=' + id + '&_=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).catch(() => '');
 const vibrar = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
