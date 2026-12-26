@@ -30,6 +30,8 @@ h1{font-size:34px;line-height:1.02;letter-spacing:-.025em;font-weight:850}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .boton{display:block;width:100%;padding:18px;border-radius:18px;background:linear-gradient(180deg,var(--a2),var(--a));color:#fff;font-size:19px;font-weight:800;box-shadow:0 8px 30px -8px #ff2d9599,inset 0 1px 0 #ffffff55}
 .boton:active{transform:scale(.97)}
+.volver{display:block;margin:14px auto 0;padding:11px 18px;border-radius:14px;background:transparent;border:1px solid var(--b);color:var(--s);font-size:15px;font-weight:700}
+.volver.ojo{border-color:var(--y);color:var(--y)}
 .boton.sec{background:var(--p2);box-shadow:none;border:1px solid var(--b);font-size:16px;font-weight:700;padding:15px;color:var(--s)}
 /* Fila */
 .anillo{position:relative;width:210px;height:210px;margin:18px auto 8px}
@@ -121,6 +123,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
     </div>
     <button class="btnA" data-b="A">A</button>
   </div>
+  <button class="volver" id="volver">⟵ Elegir otro juego</button>
 </div>
 
 <div class="v" id="vFin">
@@ -176,6 +179,14 @@ const entrar = () => pedir('/fila?n=' + encodeURIComponent($('nombre').value.tri
 JUEGOS.forEach(([n], i) => { const b = document.createElement('button'); b.className = 'juego'; b.innerHTML = icono(i) + `<b>${n}</b>`; b.onclick = () => { vibrar(25); pedir('/j?g=' + i); }; $('juegos').appendChild(b); });
 $('nombre').addEventListener('change', () => { const n = $('nombre').value.trim().slice(0, 10); try { localStorage.setItem('nombre', n); } catch (e) {} entrar(); });
 $('salir').onclick = () => { autoEntro = true; pedir('/salir').then(actualizar); };
+// Volver a elegir: dos toques (para no perder la partida sin querer). El tiempo del turno sigue corriendo.
+let volverT = null;
+$('volver').onclick = () => {
+  const b = $('volver');
+  if (!volverT) { vibrar(15); b.classList.add('ojo'); b.textContent = 'Tocá de nuevo: dejás esta partida'; volverT = setTimeout(() => { volverT = null; b.classList.remove('ojo'); b.textContent = '⟵ Elegir otro juego'; }, 3000); return; }
+  clearTimeout(volverT); volverT = null; b.classList.remove('ojo'); b.textContent = '⟵ Elegir otro juego';
+  vibrar(25); pedir('/volver').then(actualizar);
+};
 $('otraVez').onclick = () => { entrar().then(actualizar); };
 
 // Joystick: el botón se manda apenas lo tocás

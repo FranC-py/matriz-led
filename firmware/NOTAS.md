@@ -1,1 +1,1 @@
-- Limitador de corriente corregido con las pruebas reales: a mucha corriente la matriz consume menos que lo lineal (caída de tensión). Ahora el límite elegido es el real.
+- Invitados: botón "Elegir otro juego" en el joystick (vuelve a la lista sin salir de la página; el tiempo del turno sigue).

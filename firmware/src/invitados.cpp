@@ -30,6 +30,7 @@ static int turno = T_NADA;
 static unsigned long turnoDesde = 0, turnoHasta = 0, ultimoToque = 0, pausaHasta = 0;
 static uint8_t nivel = 1;          // 0 = sin invitados, 1 = juegos con turnos
 static uint16_t turnoSeg = 120;
+static long quedaMs = 0;           // si volvió a elegir otro juego: lo que le quedaba del turno
 
 // Resultado del último turno de cada uno (para mostrarle cómo le fue)
 struct Resultado { char id[13]; int pts; char motivo[24]; };
@@ -82,6 +83,7 @@ static void terminarTurno(const char* motivo, bool vuelveAlPrincipio = false) {
 }
 
 static void empezarTurno() {
+  quedaMs = 0;
   turno = T_ELEGIR;
   turnoDesde = millis();
   ultimoToque = millis();
@@ -97,8 +99,20 @@ static void elegirJuego(int jg) {
   invitadoJugar(jg);
   turno = T_JUGANDO;
   turnoDesde = millis();
-  turnoHasta = millis() + (unsigned long)turnoSeg * 1000UL;
+  turnoHasta = millis() + (quedaMs > 0 ? (unsigned long)quedaMs : (unsigned long)turnoSeg * 1000UL);
+  quedaMs = 0;
   ultimoToque = millis();
+}
+
+// Dejar la partida y volver a la lista de juegos (sigue su turno con el tiempo que le quedaba)
+static void volverAElegir() {
+  if (turno != T_JUGANDO) return;
+  quedaMs = (long)(turnoHasta - millis());
+  if (quedaMs < 15000) quedaMs = 15000;   // que le quede un ratito para el otro juego
+  turno = T_ELEGIR;
+  turnoDesde = millis();
+  ultimoToque = millis();
+  invitadoMostrarTexto("ELIGIENDO OTRO JUEGO");
 }
 
 // ---------------------------------------------------------------- red WiFi + página
@@ -206,6 +220,10 @@ static void configurarServidor() {
   });
   server.on("/j", []() {
     if (buscar(server.arg("id").c_str()) == 0) { fila[0].visto = millis(); elegirJuego(server.arg("g").toInt()); }
+    server.send(200, "text/plain", "OK");
+  });
+  server.on("/volver", []() {
+    if (buscar(server.arg("id").c_str()) == 0) { fila[0].visto = millis(); volverAElegir(); }
     server.send(200, "text/plain", "OK");
   });
   server.on("/b", []() {

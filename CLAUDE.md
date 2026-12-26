@@ -43,7 +43,8 @@ El APK se firma con `app/android/app/debug.keystore` (tiene que ser ese, si no A
   0007 telemetría, 0008 diag mic, 0009 botones, 000a dibujo (también partes del proyecto 'J'/'K'), 000b pantalla en vivo.
 - `src/ota.cpp` + `src/inflar.h`: OTA por BLE. `OPEN:tam` normal u `OPENZ:comprimido:final` (deflate, la placa descomprime al vuelo).
 - `src/invitados.cpp`: AP WiFi "MatrizLED-Juegos" (clave en el QR), IP 4.3.2.1 (pública a propósito: Android ignora
-  portales cautivos con IP privada), página `web/juego.html` comprimida en `include/pagina_juego.h`, fila y turnos.
+  portales cautivos con IP privada), página `web/juego.html` comprimida en `include/pagina_juego.h`
+  (después de tocar la página: `python3 firmware/generar_pagina.py`; los juegos están en `web/juegos.json`), fila y turnos.
 - Config por BLE: texto `k=v;k=v`. Claves: on, bri, modo, r,g,b, vel, esc (0 básico,1 fiesta,2 mensaje,3 anim,4 juego,
   5 dibujo,6 reloj,7 proyecto), fi, an, jg, pal, mus, tc, tf, rot (segundos, hasta 36000), tm, rm, cd, ctx, txt, pl,
   inv, tt, ps, pv, pjp (ir a ms), pjz (pausa), cal (patrón de calibración 1–12), lmt (límite mA, 0 = sin límite).
