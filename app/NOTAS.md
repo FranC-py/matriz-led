@@ -1,1 +1,1 @@
-- Límite de corriente corregido con tus pruebas (ahora 2 A son 2 A reales). Opciones: 1, 1,5, 1,8, 2 y 2,2 A.
+- Buscar actualizaciones: si GitHub no responde (límite de consultas en redes compartidas) usa otro camino, y avisa claro si la matriz no está conectada o si hubo un error.

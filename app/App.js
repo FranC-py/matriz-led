@@ -327,11 +327,13 @@ export default function App() {
     setAct({ fase: 'buscando' });
     try {
       const [fw, app] = await Promise.all([
-        buscarUltimaVersion().catch(() => null),
-        buscarActualizacionApp().catch(() => ({ hay: false })),
+        buscarUltimaVersion().catch((e) => ({ error: e.message })),
+        buscarActualizacionApp().catch((e) => ({ hay: false, error: e.message })),
       ]);
-      const fwNueva = fw && conectada && esMasNueva(fw.version, version) ? fw : null;
-      setAct({ fase: 'lista', fw: fwNueva, fwRemota: fw, app: app.hay ? app : null });
+      const fwOk = fw && !fw.error ? fw : null;
+      const fwNueva = fwOk && conectada && esMasNueva(fwOk.version, version) ? fwOk : null;
+      const errores = [fw && fw.error ? `firmware: ${fw.error}` : '', app.error ? `app: ${app.error}` : ''].filter(Boolean).join(' · ');
+      setAct({ fase: 'lista', fw: fwNueva, fwRemota: fwOk, app: app.hay ? app : null, errores });
     } catch (err) {
       setAct({ fase: 'mensaje', mensaje: `No pude buscar: ${err.message}. ¿Tenés internet?` });
     }
@@ -760,7 +762,9 @@ export default function App() {
             {act?.fase === 'buscando' && <ActivityIndicator color={C.acento} style={{ marginVertical: 16 }} />}
             {act?.fase === 'lista' && (
               <>
-                {!act.fw && !act.app && <Text style={e.mensaje}>Está todo al día: firmware v{version} y app v{VERSION_APP}.</Text>}
+                {!!act.errores && <Text style={[e.mensaje, { color: C.amarillo }]}>No pude revisar GitHub ({act.errores}). Probá con datos móviles o en un rato.</Text>}
+                {!act.fw && !act.app && !act.errores && conectada && <Text style={e.mensaje}>Está todo al día: firmware v{version} y app v{VERSION_APP}.</Text>}
+                {!act.fw && !act.app && !act.errores && !conectada && <Text style={e.mensaje}>La app está al día (v{VERSION_APP}).{act.fwRemota ? ` El último firmware es v${act.fwRemota.version}.` : ''}</Text>}
                 {act.fw && (
                   <View style={e.bloqueAct}>
                     <Text style={e.etiqueta}>Firmware v{act.fw.version} (tenés v{version})</Text>
@@ -775,7 +779,7 @@ export default function App() {
                     <TouchableOpacity style={e.boton} onPress={() => instalarApp(act.app)}><Text style={e.botonTxt}>Descargar e instalar</Text></TouchableOpacity>
                   </View>
                 )}
-                {!conectada && act.fwRemota && <Text style={e.ayuda}>Conectá la placa para ver si su firmware está al día.</Text>}
+                {!conectada && act.fwRemota && <Text style={[e.ayuda, { color: C.amarillo }]}>⚠️ La matriz no está conectada: prendela y esperá a que diga «Conectada» para poder actualizarla.</Text>}
               </>
             )}
             {(act?.fase === 'pasando' || act?.fase === 'mensaje') && <Text style={e.mensaje}>{act.mensaje}</Text>}
