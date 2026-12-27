@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState, memo } from 'react';
 import { View, AppState } from 'react-native';
 import { enviarConfig, escucharPantalla } from './ble';
 import { decodificar, W, H, N } from './rgb444';
+import Simulador from './simulador/Simulador';
 
 const Pixel = memo(function Pixel({ lado, color }) {
   return <View style={{ width: lado - 1.5, height: lado - 1.5, margin: 0.75, backgroundColor: color }} />;
@@ -33,7 +34,7 @@ const aColores = (px, previo) => {
   return cambio ? c : previo;
 };
 
-function Pantalla({ ancho = 150, prendida = true, fps = 8 }) {
+function PantallaVivo({ ancho = 150, prendida = true, fps = 8 }) {
   const [colores, setColores] = useState(() => new Array(N).fill(APAGADO));
   const pendiente = useRef(null);
   const timer = useRef(null);
@@ -72,5 +73,9 @@ function Pantalla({ ancho = 150, prendida = true, fps = 8 }) {
       {colores.map((c, i) => <Pixel key={i} lado={lado} color={prendida ? c : APAGADO} />)}
     </View>
   );
+}
+// vivo = conectada a la matriz (lo que muestra de verdad). Si no, la mini matriz simulada en el celu.
+function Pantalla({ vivo = true, activo = true, ...p }) {
+  return vivo ? <PantallaVivo {...p} /> : <Simulador ancho={p.ancho || 150} activo={activo} />;
 }
 export default memo(Pantalla);

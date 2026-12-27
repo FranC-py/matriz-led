@@ -628,7 +628,7 @@ export default function Editor({ C, visible, onCerrar, proyectos, proyectoId, on
 
         {/* Vista previa + controles */}
         <View style={[e.monitor, { backgroundColor: C.sup, borderColor: C.borde }]}>
-          <View style={e.marco}><Pantalla ancho={84} prendida={prendida} fps={10} /></View>
+          <View style={e.marco}><Pantalla ancho={84} prendida={prendida} fps={10} vivo={conectado} /></View>
           <View style={{ flex: 1, marginLeft: 14 }}>
             <RelojGrande store={store} color={C.texto} />
             <Text style={{ color: C.suave, fontSize: 13, fontWeight: '700' }}>de {reloj(total)} {p.loop ? '· 🔁 en loop' : '· una vez'}</Text>
@@ -637,7 +637,7 @@ export default function Editor({ C, visible, onCerrar, proyectos, proyectoId, on
               <TouchableOpacity onPress={alternarPlay} style={[e.ctrl, e.ctrlPlay, { backgroundColor: C.acento }]}><Text style={[e.ctrlTxt, { fontSize: 22 }]}>{play ? '⏸' : '▶'}</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => { tocar(); cambiarP((q) => ({ ...q, loop: q.loop ? 0 : 1 })); }} style={[e.ctrl, { borderColor: p.loop ? C.acento2 : C.borde }]}><Text style={e.ctrlTxt}>🔁</Text></TouchableOpacity>
             </View>
-            {!conectado && <Text style={{ color: C.amarillo, fontSize: 12, marginTop: 6, fontWeight: '700' }}>Sin conexión: se guarda y se manda al conectar.</Text>}
+            {!conectado && <Text style={{ color: C.amarillo, fontSize: 12, marginTop: 6, fontWeight: '700' }}>Sin conexión: lo ves simulado y se manda solo al conectar.</Text>}
           </View>
         </View>
 

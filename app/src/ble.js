@@ -3,6 +3,8 @@ import { BleManager, State } from 'react-native-ble-plx';
 import { PermissionsAndroid, Platform, AppState } from 'react-native';
 import { decode as decodeBase64, encode as encodeBase64 } from 'base-64';
 
+import { anotarConfig, anotarDibujo, anotarProyecto, anotarBoton, espejo } from './espejo';
+
 export const SERVICIO = '6e5a0001-3c1f-4b8e-9d2a-7a1c0f4b2e10';
 const CAR_CONFIG = '6e5a0002-3c1f-4b8e-9d2a-7a1c0f4b2e10';
 const CAR_MODOS = '6e5a0003-3c1f-4b8e-9d2a-7a1c0f4b2e10';
@@ -164,7 +166,7 @@ const conectar = async (id, directo) => {
       programarReintento(actualizando ? 4000 : 800);
     }));
     subs.push(dispositivo.monitorCharacteristicForService(SERVICIO, CAR_CONFIG, (err, c) => {
-      if (!err && c?.value) alCambiar({ config: parsearConfig(decodeBase64(c.value)) });
+      if (!err && c?.value) { const cf = parsearConfig(decodeBase64(c.value)); anotarConfig(cf, true); alCambiar({ config: cf }); }
     }));
     // Telemetría (firmware 1.1+): consumo, modo que se ve y colores para la vista previa
     subs.push(dispositivo.monitorCharacteristicForService(SERVICIO, CAR_TELEMETRIA, (err, c) => {
@@ -205,7 +207,17 @@ const conectar = async (id, directo) => {
       modos: parsearModos(modos),
       version: version.trim(),
     });
-    enviarConfig({ hora: horaLocal() });   // para el reloj y la cuenta regresiva
+    anotarConfig(parsearConfig(config), true);
+    enviarConfig({ hora: horaLocal() });   // para el reloj y la cuenta regresiva (y manda lo cambiado sin conexión)
+    // Lo que se armó sin conexión: el dibujo y el proyecto del editor
+    if (espejo.dibujoPendiente) {
+      espejo.dibujoPendiente = false;
+      [...espejo.dibujo].forEach((b) => mandarDibujo(b));
+    }
+    if (espejo.proyectoPendiente && espejo.proyecto) {
+      espejo.proyectoPendiente = false;
+      mandarPaquetesProyecto(espejo.proyecto);
+    }
     return true;
   } catch (e) {
     const d = dispositivo;
@@ -232,7 +244,8 @@ let pendiente = {};
 let enviando = false;
 
 export const enviarConfig = async (cambios) => {
-  pendiente = { ...pendiente, ...cambios };
+  anotarConfig(cambios);   // el simulador lo ve aunque no haya conexión
+  pendiente = { ...pendiente, ...cambios };   // sin conexión queda guardado y se manda al conectar
   if (enviando || !dispositivo || actualizando) return;
   enviando = true;
   try {
@@ -249,6 +262,7 @@ export const enviarConfig = async (cambios) => {
 
 // ---- Botones del gamepad (firmware 1.7+): rápido y sin respuesta ----
 export const enviarBoton = (b) => {
+  anotarBoton(b);
   if (!dispositivo || actualizando) return;
   dispositivo.writeCharacteristicWithoutResponseForService(SERVICIO, CAR_BOTON, encodeBase64(b)).catch(() => {});
 };
@@ -256,6 +270,10 @@ export const enviarBoton = (b) => {
 // ---- Dibujo (firmware 1.8+): 'F' cuadro entero, 'P' pixeles sueltos, 'C' borrar ----
 let colaDib = Promise.resolve();
 export const enviarDibujo = (bytes) => {
+  anotarDibujo(bytes, !!dispositivo);
+  mandarDibujo(bytes);
+};
+const mandarDibujo = (bytes) => {
   if (!dispositivo || actualizando) return;
   const d = dispositivo, b64 = aBase64(bytes);
   colaDib = colaDib.then(() => d.writeCharacteristicWithoutResponseForService(SERVICIO, CAR_DIBUJO, b64)).catch(() => {});
@@ -264,14 +282,19 @@ export const enviarDibujo = (bytes) => {
 // ---- Editor (firmware 1.10+): el proyecto viaja en partes por la característica de dibujo ----
 // 'J' offset(2) datos... y al final 'K' largo(2) ir(4) pausa(1): la matriz lo arma, lo guarda y salta a "ir"
 export const enviarProyecto = (bytes, irMs = 0, pausa = false) => {
-  if (!dispositivo || actualizando) return Promise.resolve(false);
-  const d = dispositivo, PARTE = 360, envios = [];
+  const PARTE = 360, envios = [];
   for (let o = 0; o < bytes.length; o += PARTE) {
     const p = new Uint8Array(3 + Math.min(PARTE, bytes.length - o));
     p[0] = 74; p[1] = o & 255; p[2] = o >> 8; p.set(bytes.subarray(o, o + PARTE), 3); envios.push(p);
   }
   const ir = Math.max(0, Math.round(irMs));
   envios.push(new Uint8Array([75, bytes.length & 255, bytes.length >> 8, ir & 255, (ir >> 8) & 255, (ir >> 16) & 255, (ir >>> 24) & 255, pausa ? 1 : 0]));
+  anotarProyecto(envios, !!dispositivo);
+  return mandarPaquetesProyecto(envios);
+};
+const mandarPaquetesProyecto = (envios) => {
+  if (!dispositivo || actualizando) return Promise.resolve(false);
+  const d = dispositivo;
   const r = colaDib.then(async () => {
     for (const p of envios) await d.writeCharacteristicWithResponseForService(SERVICIO, CAR_DIBUJO, aBase64(p));
     return true;

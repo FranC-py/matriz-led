@@ -6,7 +6,9 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import Deslizador from './src/Deslizador';
 import IconoPower from './src/IconoPower';
-import { escuchar, buscarYConectar, desconectar, enviarConfig, actualizarFirmware } from './src/ble';
+import { escuchar, buscarYConectar, desconectar, enviarConfig, actualizarFirmware, enviarProyecto } from './src/ble';
+import { serializar } from './src/Editor';
+import { fiestaAProyecto } from './src/fiestasDef';
 import { buscarUltimaVersion, descargarFirmware, esMasNueva } from './src/firmware';
 import { VERSION_APP, buscarActualizacionApp, instalarActualizacionApp, cancelarDescargaApp, borrarApkViejo } from './src/actualizarApp';
 import { cargarAjustes, guardarAjustes } from './src/ajustes';
@@ -16,6 +18,7 @@ import Gamepad from './src/Gamepad';
 import { ESC, PESTANAS, FIESTAS, ANIMS, JUEGOS, PALETAS, COLORES_TEXTO, FONDOS, RAPIDOS, normalizarTexto, ESTADO_JUEGO, PRIMERA_MUSICAL, ROTACION, MODOS_TEXTO } from './src/panel';
 import Pantalla, { pausaAlScrollear } from './src/Pantalla';
 import Editor, { ESC_PROYECTO } from './src/Editor';
+import { anotarConfig } from './src/espejo';
 import Lienzo from './src/Lienzo';
 import MiFiesta, { serializarFiesta } from './src/MiFiesta';
 import Reloj from './src/Reloj';
@@ -155,6 +158,7 @@ export default function App() {
   const [verAjustes, setVerAjustes] = useState(false);
   const [verEditor, setVerEditor] = useState(false);
   const [verCal, setVerCal] = useState(false);
+  const [fiestaVista, setFiestaVista] = useState(null);   // fiesta elegida en la lista (también si es tu versión)
   const verAjustesRef = useRef(false);
   verAjustesRef.current = verAjustes;
 
@@ -165,7 +169,7 @@ export default function App() {
       if (ev.estado) setEstado(ev.estado);
       if (ev.config) setConfig((c) => ({ ...c, ...ev.config }));
       if (ev.modos) setModos(ev.modos);
-      if (ev.version) setVersion(ev.version);
+      if (ev.version) { setVersion(ev.version); if (ajustesRef.current.versionPlaca !== ev.version) cambiarAjustes({ versionPlaca: ev.version }); }
       if (ev.tele) {
         // Solo se redibuja la app si cambió algo que se muestra (antes se redibujaba todo 3 veces por segundo)
         const t = ev.tele; teleRef.current = t;
@@ -174,7 +178,14 @@ export default function App() {
       }
       if (ev.mic) setMic(ev.mic);
     });
-    cargarAjustes().then((a) => setAjustes((x) => ({ ...x, ...a })));
+    cargarAjustes().then((a) => {
+      setAjustes((x) => ({ ...x, ...a }));
+      // Sin conexión se arranca con lo último que tenía la matriz (y el simulador también)
+      if (a && a.ultimaConfig && estadoRef.current !== 'conectada') {
+        setConfig((c) => ({ ...c, ...a.ultimaConfig }));
+        anotarConfig(a.ultimaConfig, true);
+      }
+    });
     buscarYConectar();
     return () => { desconectar(); };
   }, []);
@@ -193,6 +204,14 @@ export default function App() {
 
   const ajustesRef = useRef(ajustes);
   ajustesRef.current = ajustes;
+  const timerConfig = useRef(null);
+  useEffect(() => {
+    clearTimeout(timerConfig.current);
+    timerConfig.current = setTimeout(() => {
+      const { hora, pv, diag, cal, ...guardable } = config;
+      cambiarAjustes({ ultimaConfig: guardable });
+    }, 3000);
+  }, [config]); // eslint-disable-line
   const cambiarAjustes = (nuevos) => {
     const a = { ...ajustesRef.current, ...nuevos };
     ajustesRef.current = a;
@@ -271,15 +290,16 @@ export default function App() {
 
   const conectada = estado === 'conectada';
   const prendida = !!config.on;
-  const activa = conectada && prendida;
+  const activa = prendida;   // sin conexión también se puede armar todo (se manda al conectar)
   const modoElegido = modos[config.modo];
   const modoVisible = tele && typeof tele.m === 'number' ? tele.m : config.modo;
   const en = (campo) => config.auto || !modoElegido || modoElegido[campo];
   const colorActual = rgb(config.r, config.g, config.b);
-  const soportaPanel = version !== '--' && !esMasNueva('1.7.0', version);   // firmware 1.7.0 o más nuevo
-  const soporta18 = version !== '--' && !esMasNueva('1.8.0', version);      // dibujo, reloj, vista en vivo...
-  const soporta191 = version !== '--' && !esMasNueva('1.9.4', version);
-  const soportaEditor = version !== '--' && !esMasNueva('1.10.0', version);   // editor tipo video    // invitados que juegan por WiFi (QR)
+  const versionEf = version !== '--' ? version : (ajustes.versionPlaca || '1.10.7');   // sin conexión: la última que vimos
+  const soportaPanel = !esMasNueva('1.7.0', versionEf);   // firmware 1.7.0 o más nuevo
+  const soporta18 = !esMasNueva('1.8.0', versionEf);      // dibujo, reloj, vista en vivo...
+  const soporta191 = !esMasNueva('1.9.4', versionEf);
+  const soportaEditor = !esMasNueva('1.10.0', versionEf);   // editor tipo video    // invitados que juegan por WiFi (QR)
   const mensajes = ajustes.mensajes || [];
   const miFiesta = ajustes.miFiesta || [];
   const guardarMensaje = () => {
@@ -292,6 +312,35 @@ export default function App() {
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Borrar', style: 'destructive', onPress: () => cambiarAjustes({ mensajes: mensajes.filter((m) => m !== t) }) },
   ]);
+  // ---- Fiestas editadas: cada fiesta se puede abrir en el Editor; la versión tuya se reproduce en su lugar ----
+  const fiestasEditadas = ajustes.fiestasEditadas || {};
+  const proyectoDe = (fi) => (ajustes.proyectos || []).find((q) => q.id === fiestasEditadas[fi]);
+  const reproducirProyecto = (q) => {
+    cambiarAjustes({ proyectoId: q.id });
+    enviarProyecto(serializar(q), 0, false).then(() => cambiar({ esc: 7, on: 1 }));
+  };
+  const elegirFiesta = (i) => {
+    if (i === 8) return miFiesta.length ? mostrarMiFiesta() : cambiar({ fi: 8 });
+    const q = proyectoDe(i);
+    setFiestaVista(i);
+    if (q) reproducirProyecto(q); else cambiar({ fi: i, esc: ESC.FIESTA });
+  };
+  const editarFiesta = (i) => {
+    tocar();
+    let q = proyectoDe(i);
+    if (!q) {
+      q = fiestaAProyecto(i, `${FIESTAS[i][1]} ${FIESTAS[i][0]}`);
+      guardarProyecto(q, q.id);
+      cambiarAjustes({ fiestasEditadas: { ...(ajustesRef.current.fiestasEditadas || {}), [i]: q.id } });
+    } else cambiarAjustes({ proyectoId: q.id });
+    setVerEditor(true);
+  };
+  const volverAOriginal = (i) => {
+    tocar();
+    const m = { ...fiestasEditadas }; delete m[i];
+    cambiarAjustes({ fiestasEditadas: m });
+    cambiar({ fi: i, esc: ESC.FIESTA });
+  };
   const mostrarMiFiesta = () => cambiar({ pl: serializarFiesta(miFiesta), fi: 8, esc: ESC.FIESTA });
   const nombreItemPropio = (i) => { const it = miFiesta[i]; return !it ? '' : it.t === 'a' ? ANIMS[it.id]?.[0] : `"${it.txt}"`; };
   const esc = soportaPanel ? (config.esc || 0) : ESC.BASICO;
@@ -449,31 +498,40 @@ export default function App() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[e.power, activa && { backgroundColor: C.acento, borderColor: C.acento, shadowColor: C.acento, elevation: 12 }]}
-            onPress={() => { tocar(); cambiar({ on: prendida ? 0 : 1 }); }} disabled={!conectada}>
+            onPress={() => { tocar(); cambiar({ on: prendida ? 0 : 1 }); }}>
             <IconoPower color={activa ? '#fff' : C.texto} fondo={activa ? C.acento : C.sup} tam={26} />
           </TouchableOpacity>
         </View>
 
         {/* ---------- Lo que se ve ahora: vista en vivo + controles rápidos ---------- */}
-        {conectada ? (
+        {(
           <View style={e.hero}>
+            {!conectada && (
+              <View style={e.sinConexion}>
+                {(estado === 'buscando' || estado === 'conectando' || estado === 'inicio' || estado === 'desconectada') && <ActivityIndicator color={C.amarillo} size="small" />}
+                <Text style={e.sinConexionTxt} numberOfLines={2}>{TEXTO_ESTADO[estado] || 'Buscando la matriz…'} Mientras, armá todo acá: se manda solo al conectar.</Text>
+                {(estado === 'no_encontrada' || estado === 'error' || estado === 'sin_bluetooth') && (
+                  <TouchableOpacity onPress={buscarYConectar} style={e.sinConexionBtn}><Text style={{ color: C.texto, fontWeight: '800', fontSize: 12 }}>Buscar</Text></TouchableOpacity>
+                )}
+              </View>
+            )}
             <View style={e.heroFila}>
               <View style={e.marco}>
-                {soporta18 ? <Pantalla ancho={120} prendida={prendida} /> : (
+                {soporta18 ? <Pantalla ancho={120} prendida={prendida} vivo={conectada} activo={!verEditor} /> : (
                   <View style={{ width: 120, height: 160, flexDirection: 'row', flexWrap: 'wrap' }}>
                     {(prendida && tele?.colores?.length ? tele.colores : Array(12).fill('#1E1E28')).map((c, i) => <View key={i} style={{ width: 40, height: 40, padding: 3 }}><View style={{ flex: 1, borderRadius: 8, backgroundColor: c }} /></View>)}
                   </View>
                 )}
               </View>
               <View style={e.heroInfo}>
-                <Text style={e.heroEtq}>{prendida ? 'EN LA MATRIZ' : 'APAGADA'}</Text>
+                <Text style={e.heroEtq}>{!conectada ? 'SIMULADA EN EL CELU' : prendida ? 'EN LA MATRIZ' : 'APAGADA'}</Text>
                 <Text style={e.heroNombre} numberOfLines={3}>{nombreActual(config)}</Text>
                 {esc === ESC.JUEGO && tele?.es === ESC.JUEGO && <Text style={e.heroSub}>{tele.gs === 2 ? `${tele.pts ?? 0} puntos` : `récord ${tele.rec ?? 0}`}</Text>}
                 {esc === ESC.FIESTA && tele?.es === ESC.FIESTA && (FIESTAS[tele.fi] || (tele.fi === 8 && miFiesta.length)) ? (
                   <Text style={e.heroSub} numberOfLines={1}>{tele.fi === 8 ? nombreItemPropio(tele.it ?? 0) : FIESTAS[tele.fi][2][tele.it ?? 0]}</Text>) : null}
                 <View style={e.pasos}>
-                  <TouchableOpacity style={e.pasoBtn} onPress={() => pasar(-1)} disabled={!conectada}><Text style={e.pasoTxt}>⏮</Text></TouchableOpacity>
-                  <TouchableOpacity style={e.pasoBtn} onPress={() => pasar(1)} disabled={!conectada}><Text style={e.pasoTxt}>⏭</Text></TouchableOpacity>
+                  <TouchableOpacity style={e.pasoBtn} onPress={() => pasar(-1)}><Text style={e.pasoTxt}>⏮</Text></TouchableOpacity>
+                  <TouchableOpacity style={e.pasoBtn} onPress={() => pasar(1)}><Text style={e.pasoTxt}>⏭</Text></TouchableOpacity>
                 </View>
               </View>
             </View>
@@ -483,19 +541,10 @@ export default function App() {
               <Text style={e.brilloNum}>{brillo}%</Text>
             </View>
           </View>
-        ) : (
-          <View style={[e.hero, { alignItems: 'center', paddingVertical: 28 }]}>
-            <ActivityIndicator color={C.acento} size="large" />
-            <Text style={[e.heroNombre, { marginTop: 14, textAlign: 'center' }]}>{TEXTO_ESTADO[estado] || 'Buscando la matriz…'}</Text>
-            <Text style={[e.ayuda, { textAlign: 'center' }]}>Prendé el Bluetooth y acercate a la matriz. Se conecta sola.</Text>
-            {(estado === 'no_encontrada' || estado === 'error') && (
-              <TouchableOpacity style={[e.boton, { alignSelf: 'stretch' }]} onPress={buscarYConectar}><Text style={e.botonTxt}>Buscar de nuevo</Text></TouchableOpacity>
-            )}
-          </View>
         )}
 
         {/* ---------- Editor ---------- */}
-        <TouchableOpacity style={[e.editorBtn, esc === 7 && { borderColor: C.acento }]} onPress={abrirEditor} disabled={!conectada} activeOpacity={0.8}>
+        <TouchableOpacity style={[e.editorBtn, esc === 7 && { borderColor: C.acento }]} onPress={abrirEditor} activeOpacity={0.8}>
           <Text style={{ fontSize: 30 }}>🎬</Text>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={e.editorTit}>Editor</Text>
@@ -510,7 +559,7 @@ export default function App() {
             const [ico, ...resto] = nombre.split(' ');
             const activo = vista === id, enMatriz = id === esc;
             return (
-              <TouchableOpacity key={id} style={[e.seccion, activo && e.seccionActiva]} onPress={() => elegirSeccion(id)} disabled={!conectada}>
+              <TouchableOpacity key={id} style={[e.seccion, activo && e.seccionActiva]} onPress={() => elegirSeccion(id)}>
                 <Text style={e.seccionIco}>{ico}</Text>
                 <Text style={[e.seccionTxt, activo && { color: C.texto }]} numberOfLines={1}>{id === 'inv' ? 'Amigos' : resto.join(' ')}</Text>
                 {enMatriz && id !== 'inv' && <View style={e.seccionPunto} />}
@@ -572,8 +621,25 @@ export default function App() {
           {vista === ESC.FIESTA && (<>
             <Tarjeta titulo="Fiesta de cada noche" derecha={tele?.es === ESC.FIESTA && FIESTAS[tele.fi] ? <Text style={e.valor}>{(tele.it ?? 0) + 1}/{FIESTAS[tele.fi][2].length}</Text> : undefined}>
               <Text style={e.ayuda}>Una secuencia de animaciones y textos con la paleta de cada noche.</Text>
-              <Opciones lista={soporta18 ? [...FIESTAS, ['Mi fiesta', '✏️']] : FIESTAS} elegido={config.fi}
-                onElegir={(i) => (i === 8 ? (miFiesta.length ? mostrarMiFiesta() : cambiar({ fi: 8 })) : cambiar({ fi: i, esc: ESC.FIESTA }))} />
+              <Opciones lista={(soporta18 ? [...FIESTAS, ['Mi fiesta', '✏️']] : FIESTAS).map(([n, ic], i) => [proyectoDe(i) ? `${n} (tuya)` : n, ic])}
+                elegido={esc === 7 ? Object.keys(fiestasEditadas).map(Number).find((k) => fiestasEditadas[k] === ajustes.proyectoId) : config.fi}
+                onElegir={elegirFiesta} />
+              {soportaEditor && (() => {
+                const f = fiestaVista != null ? fiestaVista : (esc === 7 ? Object.keys(fiestasEditadas).map(Number).find((k) => fiestasEditadas[k] === ajustes.proyectoId) : config.fi);
+                if (f == null || f >= 8 || !FIESTAS[f]) return null;
+                return (
+                  <View style={[e.chipsWrap, { marginTop: 12 }]}>
+                    <TouchableOpacity style={[e.chipW, { borderColor: C.acento }]} onPress={() => editarFiesta(f)}>
+                      <Text style={[e.chipTxt, { color: C.texto }]}>✏️ Editar {FIESTAS[f][0]}</Text>
+                    </TouchableOpacity>
+                    {proyectoDe(f) && (
+                      <TouchableOpacity style={e.chipW} onPress={() => volverAOriginal(f)}>
+                        <Text style={e.chipTxt}>↺ Volver a la original</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })()}
             </Tarjeta>
             {config.fi === 8 && soporta18 && (
               <Tarjeta titulo="✏️ Mi fiesta" derecha={<Text style={e.valor}>{miFiesta.length}/16</Text>}>
@@ -832,6 +898,9 @@ const e = StyleSheet.create({
   sol: { fontSize: 18 },
   brilloNum: { color: C.texto, fontWeight: '800', fontSize: 15, width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
   secciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  sinConexion: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#2A2410', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 10 },
+  sinConexionTxt: { flex: 1, color: '#FDE68A', fontSize: 12, fontWeight: '600' },
+  sinConexionBtn: { backgroundColor: '#3A3216', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
   editorBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#160A1C', borderRadius: 22, borderWidth: 1, borderColor: '#3A1838', padding: 14, marginBottom: 10 },
   editorTit: { color: C.texto, fontSize: 18, fontWeight: '900' },
   editorSub: { color: C.suave, fontSize: 13, marginTop: 2 },

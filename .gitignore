@@ -10,3 +10,5 @@ log_*.txt
 adb_log*.txt
 __pycache__/
 local.properties
+firmware/sim/sim.wasm
+firmware/sim/efectos.inc

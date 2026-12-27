@@ -1,1 +1,2 @@
-- Buscar actualizaciones: si GitHub no responde (límite de consultas en redes compartidas) usa otro camino, y avisa claro si la matriz no está conectada o si hubo un error.
+- Nuevo: sin conexión se ve la mini matriz SIMULADA (el mismo motor de la matriz corriendo en el celu) y se puede armar todo: se manda solo al conectar.
+- Nuevo: ✏️ Editar cualquier fiesta (se abre en el Editor). Tu versión queda marcada "(tuya)" y se puede volver a la original.

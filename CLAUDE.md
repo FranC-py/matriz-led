@@ -56,6 +56,17 @@ El APK se firma con `app/android/app/debug.keystore` (tiene que ser ese, si no A
 - Formato binario del proyecto del editor: ver `serializar()` en Editor.js y `pjParsear()` en panel.cpp (tienen que coincidir).
 - Rendimiento: el celu es un Samsung A14 (lento). No redibujar toda la app con la telemetría (va filtrada por clave).
 
+## Simulador (la mini matriz sin conexión)
+
+- `firmware/sim/sim.cpp` envuelve `panel.cpp` (el MISMO motor) + los efectos del modo Básico (sacados de main.cpp)
+  y se compila a WebAssembly con wasi-sdk: `WASI_SDK=... bash firmware/sim/construir.sh` -> `app/src/simulador/motor.js`.
+  GitHub Actions lo recompila solo en cada build de la app.
+- `app/src/simulador/Simulador.js` lo corre en un WebView (react-native-webview) y dibuja la matriz.
+  `app/src/espejo.js` guarda todo lo que se le manda a la matriz (config, dibujos, proyectos): el simulador
+  arranca con eso, y lo que se cambia sin conexión se manda solo al conectar.
+- `app/src/fiestasDef.js`: copia de las fiestas de panel.cpp para abrirlas en el Editor ("Editar fiesta").
+  Si cambiás una fiesta en panel.cpp, cambiala también ahí.
+
 ## Cosas que él pidió y hay que respetar
 
 - No comprar nada sin confirmación. No escribir sus contraseñas.
