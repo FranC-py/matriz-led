@@ -1,1 +1,2 @@
-- Nuevo: 🎆 Año Nuevo (en ⏰ Reloj): avisos que armás vos ("FALTAN 10 MINUTOS"), y automático a los 30 s la cuenta, a los 10 s números gigantes y a las 00:00 fuegos con tu texto. Botón para probarlo.
+- Actualizar la placa: si se corta en el medio, espera a que la matriz vuelva y reintenta sola (hasta 3 veces). A las placas 1.10.x se les manda sin comprimir (era lo que las reiniciaba).
+- 🎆 Año Nuevo en ⏰ Reloj.

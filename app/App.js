@@ -393,22 +393,36 @@ export default function App() {
   const instalarFirmware = async (info) => {
     try {
       setAct({ fase: 'pasando', paso: '1 de 2', progreso: 0, mensaje: 'Descargando el firmware...' });
-      // Placa 1.10.1+: se manda comprimido (~40% menos para pasar). Si algo falla, se reintenta sin comprimir.
-      const comprimido = !!info.urlZ && !esMasNueva('1.10.1', version);
+      // Placa 1.11.1+: se manda comprimido (~40% menos para pasar). Las 1.10.x se reiniciaban a veces
+      // descomprimiendo (poca memoria en la tarea), así que a esas se les manda sin comprimir.
+      const comprimido = !!info.urlZ && !esMasNueva('1.11.1', version);
+      // Si la placa se reinicia en el medio, esperar a que vuelva a conectarse (hasta 60 s) antes de reintentar
+      const esperarConexion = async () => {
+        const hasta = Date.now() + 60000;
+        await new Promise((r) => setTimeout(r, 4000));
+        while (estadoRef.current !== 'conectada' && Date.now() < hasta) await new Promise((r) => setTimeout(r, 1000));
+        if (estadoRef.current !== 'conectada') throw new Error('la matriz no volvió a conectarse');
+        await new Promise((r) => setTimeout(r, 2500));   // que termine de prepararse
+      };
       const bajar = (url, tam) => descargarFirmware(url, (b, t) =>
         setAct((o) => ({ ...o, progreso: t ? Math.round((b / t) * 100) : 0, detalle: `${mb(b)}${t ? ` de ${mb(t)}` : ''} MB` })), tam);
       const pasar = (bytes, final) => actualizarFirmware(bytes, (p) => setAct((o) => ({ ...o, progreso: p, detalle: `${mb((bytes.byteLength * p) / 100)} de ${mb(bytes.byteLength)} MB` })), final);
       const t0 = Date.now();
       const bytes = await bajar(comprimido ? info.urlZ : info.url, comprimido ? info.tamanoZ : info.tamano);
       setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: 'Pasando a la placa por Bluetooth... no te alejes' });
-      if (comprimido) {
-        try { await pasar(bytes, info.tamano); }
+      // Hasta 3 intentos: si se corta (la placa se reinició o se perdió el Bluetooth), espera a que
+      // vuelva a conectarse y reintenta sin comprimir. La placa sigue con su versión hasta que termina bien.
+      let datos = bytes, final = comprimido ? info.tamano : 0;
+      for (let intento = 1; ; intento++) {
+        try { await pasar(datos, final); break; }
         catch (e) {
-          setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: 'Reintentando sin comprimir...' });
-          await new Promise((r) => setTimeout(r, 1500));
-          await pasar(await bajar(info.url, info.tamano), 0);
+          if (intento >= 3) throw e;
+          setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: `Se cortó (${e.message}). Esperando que la matriz vuelva para reintentar (${intento + 1} de 3)...` });
+          await esperarConexion();
+          if (final) { datos = await bajar(info.url, info.tamano); final = 0; }
+          setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: `Pasando a la placa por Bluetooth (intento ${intento + 1} de 3)... no te alejes` });
         }
-      } else await pasar(bytes, 0);
+      }
       info.segundos = Math.round((Date.now() - t0) / 1000);
       setAct({ fase: 'mensaje', mensaje: `Listo: firmware v${info.version} instalado en ${info.segundos} s. La placa se reinicia y se reconecta sola.` });
     } catch (err) {

@@ -83,7 +83,7 @@ bool iniciarActualizacionOTAZ(size_t tamanoTotal, size_t comprimido) {
   if (otaEnCurso) { otaEnCurso = false; delay(120); Update.abort(); }   // que la tarea suelte lo anterior
   if (buffer == NULL) buffer = xStreamBufferCreate(TAM_BUFFER, 1);
   if (tareaEscritura == NULL)
-    xTaskCreate(tareaEscribirFlash, "ota_flash", 4096, NULL, configMAX_PRIORITIES - 3, &tareaEscritura);
+    xTaskCreate(tareaEscribirFlash, "ota_flash", 12288, NULL, configMAX_PRIORITIES - 3, &tareaEscritura);   // descomprimir + escribir la flash necesita pila (con 4 KB se reiniciaba)
   resetearVariablesOTA();
   size_t tamano = (tamanoTotal > 0) ? tamanoTotal : UPDATE_SIZE_UNKNOWN;
   if (buffer == NULL || !Update.begin(tamano, U_FLASH)) {

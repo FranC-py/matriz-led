@@ -1,1 +1,2 @@
-- Nuevo: Año Nuevo automático sobre cualquier escena: avisos configurables, a los 30 s toma la pantalla (aunque esté apagada), a los 10 s números gigantes, a las 00:00 fuegos + texto 1 minuto.
+- Arregla el reinicio al actualizar con el firmware comprimido (le faltaba memoria a la tarea que escribe).
+- Año Nuevo automático: avisos, cuenta de 30 s, números gigantes y festejo.
