@@ -1,2 +1,1 @@
-- Nuevo: sin conexión se ve la mini matriz SIMULADA (el mismo motor de la matriz corriendo en el celu) y se puede armar todo: se manda solo al conectar.
-- Nuevo: ✏️ Editar cualquier fiesta (se abre en el Editor). Tu versión queda marcada "(tuya)" y se puede volver a la original.
+- Nuevo: 🎆 Año Nuevo (en ⏰ Reloj): avisos que armás vos ("FALTAN 10 MINUTOS"), y automático a los 30 s la cuenta, a los 10 s números gigantes y a las 00:00 fuegos con tu texto. Botón para probarlo.

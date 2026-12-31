@@ -39,7 +39,7 @@ const pagina = (ancho, alto) => `<!doctype html><html><head>
     if (e && activo) {
       var hay = e.sim_tick(Math.floor(performance.now()) >>> 0);
       var px = new Uint8Array(e.memory.buffer, e.sim_salida(), W * H * 3);
-      var k = hay && on && bri ? 0.4 + 0.6 * Math.min(1, bri / 200) : 0;
+      var k = !hay ? 0 : (on && bri ? 0.4 + 0.6 * Math.min(1, bri / 200) : 0.8);   // apagada pero en la cuenta de Año Nuevo: se ve igual
       g.fillStyle = '#050506'; g.fillRect(0, 0, c.width, c.height);
       var gap = Math.max(1, lado * 0.12);
       for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {

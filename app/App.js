@@ -14,6 +14,7 @@ import { VERSION_APP, buscarActualizacionApp, instalarActualizacionApp, cancelar
 import { cargarAjustes, guardarAjustes } from './src/ajustes';
 import DiagMic from './src/DiagMic';
 import Calibracion from './src/Calibracion';
+import AnioNuevo from './src/AnioNuevo';
 import Gamepad from './src/Gamepad';
 import { ESC, PESTANAS, FIESTAS, ANIMS, JUEGOS, PALETAS, COLORES_TEXTO, FONDOS, RAPIDOS, normalizarTexto, ESTADO_JUEGO, PRIMERA_MUSICAL, ROTACION, MODOS_TEXTO } from './src/panel';
 import Pantalla, { pausaAlScrollear } from './src/Pantalla';
@@ -298,8 +299,9 @@ export default function App() {
   const versionEf = version !== '--' ? version : (ajustes.versionPlaca || '1.10.7');   // sin conexión: la última que vimos
   const soportaPanel = !esMasNueva('1.7.0', versionEf);   // firmware 1.7.0 o más nuevo
   const soporta18 = !esMasNueva('1.8.0', versionEf);      // dibujo, reloj, vista en vivo...
-  const soporta191 = !esMasNueva('1.9.4', versionEf);
-  const soportaEditor = !esMasNueva('1.10.0', versionEf);   // editor tipo video    // invitados que juegan por WiFi (QR)
+  const soporta191 = !esMasNueva('1.9.4', versionEf);       // invitados que juegan por WiFi (QR)
+  const soportaEditor = !esMasNueva('1.10.0', versionEf);   // editor tipo video
+  const soporta111 = !esMasNueva('1.11.0', versionEf) || version === '--';   // Año Nuevo automático
   const mensajes = ajustes.mensajes || [];
   const miFiesta = ajustes.miFiesta || [];
   const guardarMensaje = () => {
@@ -712,6 +714,7 @@ export default function App() {
             </Tarjeta>
           )}
 
+          {vista === ESC.RELOJ && soporta111 && <Tarjeta titulo="🎆 Año Nuevo"><AnioNuevo C={C} ajustes={ajustes} cambiarAjustes={cambiarAjustes} teleRef={teleRef} conectada={conectada} /></Tarjeta>}
           {vista === ESC.RELOJ && <Tarjeta titulo="Reloj y cuenta regresiva"><Reloj C={C} config={config} cambiar={cambiar} /></Tarjeta>}
 
           {(vista === ESC.FIESTA || vista === ESC.MENSAJE || vista === ESC.ANIM || vista === ESC.RELOJ || vista === ESC.DIBUJO) && (

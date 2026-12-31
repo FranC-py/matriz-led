@@ -81,6 +81,7 @@ EXPORTAR("sim_config") void sim_config(int n) {
     else if (!strcmp(par, "pl"))   { panelListaPropia(val); if (escena.tipo == ESC_FIESTA && escena.fiesta == FIESTA_PROPIA) reiniciar = true; }
     else if (!strcmp(par, "pjp"))  panelProyectoIr((uint32_t)strtoul(val, NULL, 10));
     else if (!strcmp(par, "pjz"))  panelProyectoPausa(v != 0);
+    else if (panelAnioNuevoParam(par, val)) {}
     else if (!strcmp(par, "txt"))  { strncpy(textoPanel, val, sizeof(textoPanel) - 1); textoPanel[sizeof(textoPanel) - 1] = 0; if (escena.tipo == ESC_MENSAJE) reiniciar = true; }
   }
 }
@@ -97,8 +98,10 @@ EXPORTAR("sim_tick") int sim_tick(uint32_t ms) {
   if (ms >= proxGolpe) { golpe = true; proxGolpe = ms + 500; }
   float fase = (ms % 500) / 500.0f; nivelMic = 0.9f * (1 - fase);
   for (int i = 0; i < 16; i++) bandasMic[i] = fmaxf(0, (1 - fase) * (0.9f - i * 0.04f) + 0.25f * sinf(ms * 0.004f + i));
-  if (!estado.on || !estado.brillo) { memset(salida, 0, sizeof(salida)); return 0; }
-  if (escena.tipo != ESC_BASICO) {
+  // Año Nuevo: igual que la matriz (los últimos 30 s se ven aunque esté apagada)
+  bool anio = panelAnioNuevoToma() || (estado.on && estado.brillo && escena.tipo == ESC_BASICO && panelAnioNuevoAviso());
+  if (!anio && (!estado.on || !estado.brillo)) { memset(salida, 0, sizeof(salida)); return 0; }
+  if (escena.tipo != ESC_BASICO || anio) {
     if (reiniciar) { reiniciar = false; panelArrancar(); }
     float v = estado.vel <= 5 ? 0.3f + (estado.vel - 1) * 0.175f : 1.0f + (estado.vel - 5) * 0.3f;
     panelTick(ms, golpe, true, bandasMic, v, estado.r, estado.g, estado.b);

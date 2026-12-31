@@ -14,7 +14,7 @@
 #include "panel.h"
 #include "invitados.h"
 
-const char* VERSION_FIRMWARE = "1.10.7";
+const char* VERSION_FIRMWARE = "1.11.0";
 
 // ---------------- Hardware ----------------
 #define PIN_DATOS   23    // D5 -> 74ACT245 -> DIN
@@ -53,6 +53,7 @@ static float maLinealPara(float real) {   // inversa: cuánto "lineal" da esa co
   return d <= 0 ? 0.5f / MA_CURVA : (1 - sqrtf(d)) / (2 * MA_CURVA);
 }
 static uint16_t limiteMa = 2000;   // máximo total (mA) que se permite; 0 = sin límite. Se elige en la app
+static uint8_t brilloForzado = 0;  // Año Nuevo con la matriz apagada: se prende sola con este brillo
 
 // ---------------- Modos ----------------
 // nombre|usa  (c = color, v = velocidad, m = micrófono). Sin tildes: viajan por BLE.
@@ -137,7 +138,7 @@ void pedirCambio(const char* txt) {
     if (!igual) continue;
     *igual = '\0';
     int v = atoi(igual + 1);
-    if (strcmp(par, "diag") && strcmp(par, "pv") && strcmp(par, "hora") && strcmp(par, "pjp") && strcmp(par, "pjz") && strcmp(par, "cal") && strcmp(par, "lmt")) guardar = true;
+    if (strcmp(par, "diag") && strcmp(par, "pv") && strcmp(par, "hora") && strcmp(par, "pjp") && strcmp(par, "pjz") && strcmp(par, "cal") && strcmp(par, "lmt") && strncmp(par, "ny", 2)) guardar = true;
     // Cambiaste lo que muestra la matriz: los invitados esperan un rato y vuelve lo tuyo
     static const char* const ESCENA[] = { "esc", "fi", "an", "jg", "pal", "tc", "tf", "tm", "rm", "pl", "txt", "modo", "cd", "ctx" };
     for (const char* k : ESCENA) if (!strcmp(par, k)) { invitadosDuenoToca(); break; }
@@ -178,6 +179,9 @@ void pedirCambio(const char* txt) {
     else if (!strcmp(par, "ps"))    invitadosPasarTurno();
     else if (!strcmp(par, "pjp"))   panelProyectoIr((uint32_t)strtoul(igual + 1, NULL, 10));   // editor: ir a ese momento
     else if (!strcmp(par, "pjz"))   panelProyectoPausa(v != 0);
+    else if (panelAnioNuevoParam(par, igual + 1)) {   // Año Nuevo: ny, nya, nyf (se guardan) y nyp (prueba)
+      if (strcmp(par, "nyp")) { prefs.begin("matriz", false); prefs.putString(par, igual + 1); prefs.end(); }
+    }
     else if (!strcmp(par, "lmt"))   { limiteMa = v <= 0 ? 0 : constrain(v, 400, 10000); prefs.begin("matriz", false); prefs.putUShort("lmt", limiteMa); prefs.end(); }
     else if (!strcmp(par, "cal"))   { calPatron = constrain(v, 0, (int)CANT_CAL); calHasta = (millis() + 60000UL) | 1; }   // la app la renueva
     else if (!strcmp(par, "pv"))    pantallaHasta = v ? (millis() + 8000UL) | 1 : 0;   // la app lo renueva mientras mira
@@ -203,6 +207,7 @@ static void cargarEstado() {
   { unsigned long sg = prefs.getULong("rot", escena.rotSeg); rotacionMs = (sg > 36000 ? 0 : sg) * 1000UL; }   // antes se guardaba en la escena (hasta 250 s)
   if (prefs.isKey("pj")) { size_t n = prefs.getBytesLength("pj"); if (n && n <= 2400) { static uint8_t b[2400]; prefs.getBytes("pj", b, n); panelProyectoCargar(b, n); } }
   if (prefs.isKey("tx")) prefs.getString("tx", textoPanel, sizeof(textoPanel));
+  for (const char* k : { "ny", "nya", "nyf" }) if (prefs.isKey(k)) { char v[260] = ""; prefs.getString(k, v, sizeof(v)); panelAnioNuevoParam(k, v); }
   if (prefs.isKey("pl")) prefs.getString("pl", listaPropia, sizeof(listaPropia));
   if (prefs.isKey("ctx")) prefs.getString("ctx", textoCuenta, sizeof(textoCuenta));
   cuentaObjetivo = prefs.getULong("cdo", 0);
@@ -323,7 +328,7 @@ static uint8_t muestra[MUESTRAS][3];
 static void mostrar() {
   uint32_t suma = 0;
   for (int i = 0; i < NUM_LEDS; i++) suma += px[i][0] + px[i][1] + px[i][2];
-  float escala = (estado.brillo / 255.0f);
+  float escala = ((brilloForzado ? brilloForzado : estado.brillo) / 255.0f);
   float leds = suma * escala * MA_POR_UNIDAD;   // lo que consumirían los LEDs con el brillo elegido
   // Limitador: si se pasaría del máximo, baja el brillo justo lo necesario. Baja al instante
   // (seguridad) y vuelve de a poco (~1,5 s), así no parpadea cuando la animación sube y baja.
@@ -912,6 +917,17 @@ void loop() {
       delay(5);
       return;
     }
+  }
+
+  // Año Nuevo: los últimos 30 s y el festejo se ven SIEMPRE (aunque esté apagada o en Básico).
+  // Los avisos ("FALTAN 10 MINUTOS") se ven si está prendida (en Básico, sobre negro).
+  bool anToma = panelAnioNuevoToma();
+  if (anToma || (estado.on && estado.brillo && escena.tipo == ESC_BASICO && panelAnioNuevoAviso())) {
+    pulsoPB = false; setAlimentacion(true);
+    if (!estado.on || !estado.brillo) brilloForzado = estado.brillo ? estado.brillo : 90;
+    cuadroPanel();
+    brilloForzado = 0;
+    return;
   }
 
   if (!estado.on || estado.brillo == 0) {

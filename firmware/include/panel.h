@@ -56,3 +56,8 @@ bool panelProyectoNuevo();                              // llegó uno nuevo (hay
 void panelProyectoIr(uint32_t ms);                      // saltar a ese momento
 void panelProyectoPausa(bool p);
 uint32_t panelProyectoTiempo();
+// Año Nuevo automático: avisos + cuenta regresiva + festejo, por encima de cualquier escena
+bool panelAnioNuevoParam(const char* par, const char* val);   // ny, nya, nyf, nyp
+bool panelAnioNuevoToma();    // últimos 30 s y festejo: se muestra aunque la matriz esté apagada
+bool panelAnioNuevoAviso();   // hay un aviso pasando ("FALTAN 10 MINUTOS")
+long panelAnioNuevoFalta();                                    // segundos hasta las 00:00 (-999999 = no sabe la hora)

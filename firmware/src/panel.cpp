@@ -1162,6 +1162,148 @@ static void dibujarReloj(float kk) {
 }
 
 
+// ================= Año Nuevo (automático, por encima de cualquier escena) =================
+// Avisos configurables ("FALTAN 30 MINUTOS" pasa una vez por encima de lo que se esté viendo),
+// y SIEMPRE: a los 30 s toma la pantalla ("FALTAN" + segundos), a los 10 s los números gigantes,
+// a las 00:00 fuegos + texto final durante 1 minuto. Después vuelve sola a lo que estaba.
+struct AvisoAN { uint16_t min; char txt[40]; };
+static AvisoAN anAvisos[12]; static int anN = 0;
+static bool anActivo = true;
+static char anFinal[48] = "FELIZ A^O NUEVO 2027";
+static Cols anFinalCols, anFaltanCols, anAvisoCols;
+static uint32_t anPrueba = 0;            // objetivo de una prueba (segundos locales), 0 = medianoche real
+static int anAviso = -1; static unsigned long anAvisoDesde = 0; static float anAvisoPasos = 0;
+static uint32_t anUltimoT = 0;
+static bool anIniciado = false;
+static float AR[NP], AG[NP], AB[NP];
+
+static void anDefecto() {
+  static const struct { uint16_t m; const char* t; } D[] = { { 60, "FALTA 1 HORA" }, { 30, "FALTAN 30 MINUTOS" }, { 15, "FALTAN 15 MINUTOS" },
+    { 10, "FALTAN 10 MINUTOS" }, { 5, "FALTAN 5 MINUTOS" }, { 2, "FALTAN 2 MINUTOS" }, { 1, "FALTA 1 MINUTO" } };
+  anN = 7; for (int i = 0; i < anN; i++) { anAvisos[i].min = D[i].m; strncpy(anAvisos[i].txt, D[i].t, 39); anAvisos[i].txt[39] = 0; }
+}
+static void anPreparar() { if (!anIniciado) { anIniciado = true; if (!anN) anDefecto(); anFinalCols = textCols(anFinal); anFaltanCols = textCols("FALTAN"); } }
+
+// días desde 1970-01-01 de una fecha (algoritmo de H. Hinnant)
+static long diasDesdeCivil(int y, int m, int d) {
+  y -= m <= 2; long era = (y >= 0 ? y : y - 399) / 400; unsigned yoe = (unsigned)(y - era * 400);
+  unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1; unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + (long)doe - 719468;
+}
+static int anioDeDias(long z) {
+  z += 719468; long era = (z >= 0 ? z : z - 146096) / 146097; unsigned doe = (unsigned)(z - era * 146097);
+  unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; int y = (int)yoe + era * 400;
+  unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100); unsigned mp = (5 * doy + 2) / 153; unsigned m = mp + (mp < 10 ? 3 : -9);
+  return y + (m <= 2);
+}
+// La próxima medianoche de Año Nuevo (o la que acaba de pasar, durante el festejo)
+static uint32_t anObjetivo(uint32_t t) {
+  if (anPrueba) return anPrueba;
+  long dias = (long)((t - 90) / 86400); int y = anioDeDias(dias);
+  return (uint32_t)diasDesdeCivil(y + 1, 1, 1) * 86400UL;
+}
+
+// Configuración (desde la app, y lo guardado al arrancar). Devuelve true si era de Año Nuevo.
+bool panelAnioNuevoParam(const char* par, const char* val) {
+  anPreparar();
+  if (!strcmp(par, "ny")) { anActivo = atoi(val) != 0; return true; }
+  if (!strcmp(par, "nyf")) { strncpy(anFinal, val[0] ? val : "FELIZ A^O NUEVO 2027", sizeof(anFinal) - 1); anFinal[sizeof(anFinal) - 1] = 0; anFinalCols = textCols(anFinal); return true; }
+  if (!strcmp(par, "nya")) {   // "60:FALTA 1 HORA|30:FALTAN 30 MINUTOS|..." (vacío = ninguno)
+    anN = 0; const char* p = val;
+    while (*p && anN < 12) {
+      const char* fin = strchr(p, '|'); size_t largo = fin ? (size_t)(fin - p) : strlen(p);
+      const char* dos = (const char*)memchr(p, ':', largo);
+      if (dos) {
+        int m = atoi(p); size_t lt = largo - (dos + 1 - p); if (lt > 39) lt = 39;
+        if (m > 0 && m <= 1440 && lt) { anAvisos[anN].min = m; memcpy(anAvisos[anN].txt, dos + 1, lt); anAvisos[anN].txt[lt] = 0; anN++; }
+      }
+      if (!fin) break; p = fin + 1;
+    }
+    anAviso = -1; return true;
+  }
+  if (!strcmp(par, "nyp")) {   // prueba: la "medianoche" en v segundos (0 = cancelar)
+    long v = atol(val); anPrueba = (v > 0 && horaOk) ? ahoraLocal() + v : 0; anUltimoT = 0; anAviso = -1; return true;
+  }
+  return false;
+}
+// Segundos que faltan (negativo = ya pasó). -999999 si la matriz no sabe la hora.
+long panelAnioNuevoFalta() { if (!horaOk) return -999999; uint32_t t = ahoraLocal(); return (long)anObjetivo(t) - (long)t; }
+
+// ¿Toma la pantalla entera? (últimos 30 s y el festejo)
+static bool anToma(long rem) { return (anActivo || anPrueba) && horaOk && rem <= 30 && rem > -60; }
+// Revisa si toca un aviso (cuando el reloj cruza "faltan N minutos"; no repite ni muestra avisos viejos)
+static long anRevisar() {
+  if (!horaOk || !(anActivo || anPrueba)) { anAviso = -1; return 999999; }
+  anPreparar();
+  uint32_t t = ahoraLocal(); uint32_t obj = anObjetivo(t); long rem = (long)obj - (long)t;
+  if (anUltimoT && t != anUltimoT && rem > 30) {
+    for (int i = 0; i < anN; i++) {
+      long cuando = (long)obj - anAvisos[i].min * 60L;
+      if ((long)anUltimoT < cuando && (long)t >= cuando) { anAviso = i; anAvisoDesde = millis(); anAvisoCols = textCols(anAvisos[i].txt); }
+    }
+  }
+  anUltimoT = t;
+  if (anPrueba && rem <= -60) { anPrueba = 0; anAviso = -1; }   // terminó la prueba
+  if (anToma(rem)) anAviso = -1;
+  return rem;
+}
+bool panelAnioNuevoToma() { return anToma(anRevisar()); }
+bool panelAnioNuevoAviso() { anRevisar(); return anAviso >= 0; }
+
+static void anDibujarCuenta(long rem, float kk) {
+  clr(); stars(kk, c3(60, 60, 110), .1f, .25f);
+  float fr = (millis() % 1000) / 1000.0f;
+  if (rem > 10) {   // FALTAN + segundos
+    drawScroll(anFaltanCols, kk * .5f, 1, [&](int x, int y, int) { return gold(x, y, kk); }, true);
+    C3 c = rem <= 15 ? c3(255, 120, 60) : c3(255, 255, 255);
+    char s[3] = { (char)('0' + rem / 10), (char)('0' + rem % 10), 0 }; int w = strW7(s);
+    str7(s, (W - w) / 2, 11, [&](int, int) { return c; });
+    for (int x = 0; x < W; x++) if (x < (1 - fr) * W) set(x, H - 1, c3(255, 60, 60), .8f);
+  } else if (rem > 0) {   // números gigantes con anillos (como la cuenta regresiva original)
+    C3 c = rem <= 3 ? c3(255, 40, 40) : c3(255, 255, 255);
+    float r = fmaxf(W, H) * .55f * (1 - fr);
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { float dd = fabsf(DIST_(x, y) - r); if (dd < .6f) add(x, y, c, .35f * (1 - dd / .6f)); }
+    auto col = [&](int, int) { return c; }; int px, py;
+    if (rem == 10) { ctr(11, 7, px, py); glyph7('1', px, py, 1, col); glyph7('0', px + 6, py, 1, col); }
+    else { ctr(10, 14, px, py); glyph7('0' + rem, px, py, 2, col); }
+  } else {   // ¡Feliz año!
+    animFuegos();
+    drawScroll(anFinalCols, kk * .5f, (H - 7) / 2, [&](int x, int y, int) { return gold(x, y, kk); }, true);
+  }
+}
+
+// Se llama después de los pasos de la escena: pone el Año Nuevo encima (o en lugar) de lo que hay.
+static void anioNuevo(bool huboPaso) {
+  if (!horaOk || !(anActivo || anPrueba)) return;
+  long rem = anRevisar();
+  bool toma = anToma(rem);
+  if (!toma && anAviso < 0) return;
+  if (!huboPaso) return;
+  float kk = millis() * .018f;
+  memcpy(AR, R, sizeof(R)); memcpy(AG, G, sizeof(G)); memcpy(AB, B, sizeof(B));   // el estado de la escena no se toca
+  if (toma) {
+    anDibujarCuenta(rem, kk);
+    memcpy(OR_, R, sizeof(R)); memcpy(OG_, G, sizeof(G)); memcpy(OB_, B, sizeof(B));
+    memcpy(LR, R, sizeof(R)); memcpy(LG, G, sizeof(G)); memcpy(LB, B, sizeof(B));
+    fraccion = 1;
+  } else {
+    // Aviso: pasa una vez por encima de lo que se ve, con una franja oscura detrás para que se lea
+    float s = (millis() - anAvisoDesde) * .009f;
+    if (s > anAvisoCols.size() + W + 2) { anAviso = -1; }
+    else {
+      int y0 = (H - 7) / 2;
+      for (int i = 0; i < NP; i++) { R[i] = OR_[i]; G[i] = OG_[i]; B[i] = OB_[i]; }
+      if (escena.tipo == ESC_BASICO) clr();
+      for (int y = y0 - 2; y <= y0 + 8; y++) for (int x = 0; x < W; x++) { int i = y * W + x; R[i] *= .25f; G[i] *= .25f; B[i] *= .25f; }
+      drawScroll(anAvisoCols, s, y0, [&](int x, int y, int) { return gold(x, y, kk); }, true);
+      memcpy(OR_, R, sizeof(R)); memcpy(OG_, G, sizeof(G)); memcpy(OB_, B, sizeof(B));
+      memcpy(LR, R, sizeof(R)); memcpy(LG, G, sizeof(G)); memcpy(LB, B, sizeof(B));
+      fraccion = 1;
+    }
+  }
+  memcpy(R, AR, sizeof(R)); memcpy(G, AG, sizeof(G)); memcpy(B, AB, sizeof(B));
+}
+
 // ================= Proyecto (editor tipo video) =================
 // Dos pistas: FONDO (bloques uno detrás del otro, con transición de entrada) y TEXTO (mensajes
 // encima, cada uno con su inicio y duración). Llega armado desde la app por Bluetooth.
@@ -1514,6 +1656,11 @@ void panelTick(unsigned long ahora, bool golpe, bool hayMic, const float* bandas
   }
   if (!tPrev) tPrev = ahora;
   float pasos = (ahora - tPrev) / 55.0f; tPrev = ahora;
+  if (escena.tipo == ESC_BASICO) {   // modo Básico: el panel solo dibuja el Año Nuevo (si toca)
+    acc += pasos; bool paso = acc >= 1; if (paso) acc = 0;
+    if (paso) { clr(); memcpy(OR_, R, sizeof(R)); memcpy(OG_, G, sizeof(G)); memcpy(OB_, B, sizeof(B)); }
+    fraccion = 1; anioNuevo(paso); return;
+  }
   acc += pasos * (escena.tipo == ESC_JUEGO || escena.tipo == ESC_PROYECTO ? 1.0f : velocidad);
   int n = 0; bool primero = true;
   while (acc >= 1 && n < 4) { acc -= 1; n++; step(); if (primero) { primero = false; beat = false; } }   // el golpe cuenta en un solo paso
@@ -1522,6 +1669,7 @@ void panelTick(unsigned long ahora, bool golpe, bool hayMic, const float* bandas
   // interpola, así la matriz se refresca a ~60 cuadros por segundo y el movimiento es fluido.
   // Los juegos no se interpolan (se verían borrosos).
   fraccion = escena.tipo == ESC_JUEGO || escena.tipo == ESC_DIBUJO ? 1.0f : clampf(acc, 0, 1);
+  anioNuevo(n > 0);
 }
 
 float panelPixel(int x, int y, uint8_t& r, uint8_t& g, uint8_t& b) {
@@ -1535,8 +1683,8 @@ void panelEstado(char* buf, size_t n) {
   Juego* g = juegoActual();
   int it = 0; if (escena.tipo == ESC_FIESTA) { const Fiesta& f = fiestaActual(); it = idxF % f.n; }
   if (escena.tipo == ESC_PROYECTO) it = pjActual < 0 ? 0 : pjActual;
-  snprintf(buf, n, "es=%d;fi=%d;it=%d;gs=%d;pts=%d;rec=%d;pjt=%lu;pjz=%d", escena.tipo, escena.fiesta, it, gs, escena.tipo == ESC_JUEGO ? g->score : 0, records[escena.juego % CANT_JUEGOS],
-           (unsigned long)(escena.tipo == ESC_PROYECTO ? pjAhoraMs : 0), pjPausa ? 1 : 0);
+  snprintf(buf, n, "es=%d;fi=%d;it=%d;gs=%d;pts=%d;rec=%d;pjt=%lu;pjz=%d;nyr=%ld", escena.tipo, escena.fiesta, it, gs, escena.tipo == ESC_JUEGO ? g->score : 0, records[escena.juego % CANT_JUEGOS],
+           (unsigned long)(escena.tipo == ESC_PROYECTO ? pjAhoraMs : 0), pjPausa ? 1 : 0, panelAnioNuevoFalta());
 }
 
 bool panelNecesitaMic() {

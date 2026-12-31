@@ -246,13 +246,21 @@ let enviando = false;
 export const enviarConfig = async (cambios) => {
   anotarConfig(cambios);   // el simulador lo ve aunque no haya conexión
   pendiente = { ...pendiente, ...cambios };   // sin conexión queda guardado y se manda al conectar
+  if (!dispositivo) delete pendiente.nyp;   // una prueba de Año Nuevo hecha sin conexión no se repite al conectar
   if (enviando || !dispositivo || actualizando) return;
   enviando = true;
   try {
     while (Object.keys(pendiente).length && dispositivo) {
-      const txt = Object.entries(pendiente).map(([k, v]) => `${k}=${v}`).join(';');
+      // La placa recibe hasta ~250 caracteres por mensaje: si hay mucho junto, va en varios
+      const partes = []; let txt = '';
+      for (const [k, v] of Object.entries(pendiente)) {
+        const par = `${k}=${v}`;
+        if (txt && txt.length + par.length + 1 > 240) { partes.push(txt); txt = ''; }
+        txt = txt ? `${txt};${par}` : par;
+      }
+      if (txt) partes.push(txt);
       pendiente = {};
-      await dispositivo.writeCharacteristicWithResponseForService(SERVICIO, CAR_CONFIG, encodeBase64(txt));
+      for (const p of partes) await dispositivo.writeCharacteristicWithResponseForService(SERVICIO, CAR_CONFIG, encodeBase64(p));
     }
   } catch (e) {
     // se pierde este cambio; el próximo lo corrige
