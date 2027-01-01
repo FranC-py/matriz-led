@@ -313,7 +313,9 @@ const mandarPaquetesProyecto = (envios) => {
 
 // ---- Actualización OTA por Bluetooth (copiado del flujo de VitaLink) ----
 // tamanoFinal: si viene, "bytes" está comprimido (deflate) y la placa (1.10.1+) lo descomprime al vuelo
-export const actualizarFirmware = async (bytes, alProgreso, tamanoFinal = 0) => {
+// lento = true: menos paquetes en vuelo y más chicos (para reintentar cuando se corta)
+export const actualizarFirmware = async (bytes, alProgreso, tamanoFinal = 0, lento = false) => {
+  let etapa = 'arrancar', pct = 0, ultimoMsg = '';
   if (!dispositivo) throw new Error('La matriz no está conectada');
   actualizando = true;
   let listoOk, listoErr, finOk, finErr;
@@ -323,6 +325,7 @@ export const actualizarFirmware = async (bytes, alProgreso, tamanoFinal = 0) => 
   const sub = dispositivo.monitorCharacteristicForService(SERVICIO, CAR_OTA_CONTROL, (err, c) => {
     if (err || !c?.value) return;
     const msg = decodeBase64(c.value).trim();
+    ultimoMsg = msg;
     if (msg === 'READY') listoOk(true);
     else if (msg === 'OK') finOk(true);
     else if (msg.startsWith('ERR')) {
@@ -335,14 +338,15 @@ export const actualizarFirmware = async (bytes, alProgreso, tamanoFinal = 0) => 
     const total = bytes.byteLength;
     let mtu = dispositivo.mtu || 256;
     try { const d = await dispositivo.requestMTU(517); if (d?.mtu) mtu = d.mtu; } catch (e) {}
-    try { await dispositivo.requestConnectionPriority(1); } catch (e) {}
-    await new Promise((r) => setTimeout(r, 350));   // que Android habilite las notificaciones
+    if (!lento) { try { await dispositivo.requestConnectionPriority(1); } catch (e) {} }
+    await new Promise((r) => setTimeout(r, 1200));   // que Android termine de acomodar MTU/prioridad y las notificaciones   // que Android habilite las notificaciones
 
     await dispositivo.writeCharacteristicWithResponseForService(SERVICIO, CAR_OTA_CONTROL, encodeBase64(tamanoFinal ? `OPENZ:${total}:${tamanoFinal}` : `OPEN:${total}`));
     await Promise.race([listo, new Promise((_, rej) => setTimeout(() => rej(new Error('La matriz no respondió (READY)')), 10000))]);
 
     // Bloques del tamaño máximo que entra en un paquete (MTU - 3) y codificados de antemano
-    const BLOQUE = Math.max(20, Math.min(509, mtu - 3));
+    etapa = 'datos';
+    const BLOQUE = Math.max(20, Math.min(lento ? 240 : 509, mtu - 3));
     const bloques = [];
     for (let ofs = 0; ofs < total; ofs += BLOQUE) {
       const trozo = bytes.subarray(ofs, Math.min(ofs + BLOQUE, total));
@@ -351,8 +355,8 @@ export const actualizarFirmware = async (bytes, alProgreso, tamanoFinal = 0) => 
 
     // Envío en tubería: varias escrituras sin respuesta en vuelo a la vez (Android las encola),
     // y cada tanto una con respuesta para no desbordar a la placa.
-    const EN_VUELO = 16;
-    const SINCRO_CADA = 80;
+    const EN_VUELO = lento ? 4 : 16;
+    const SINCRO_CADA = lento ? 24 : 80;
     let pendientes = [];
     for (let n = 0; n < bloques.length; n++) {
       if (!dispositivo) throw new Error('Se cortó el Bluetooth durante la actualización');
@@ -365,10 +369,12 @@ export const actualizarFirmware = async (bytes, alProgreso, tamanoFinal = 0) => 
         pendientes.push(dispositivo.writeCharacteristicWithoutResponseForService(SERVICIO, CAR_OTA_DATOS, bloques[n]));
         if (pendientes.length >= EN_VUELO) await pendientes.shift();
       }
+      pct = Math.round(((n + 1) / bloques.length) * 100);
       if (n % 8 === 0 || ultimo) alProgreso(Math.round(((n + 1) / bloques.length) * 100));
     }
     await Promise.all(pendientes);
 
+    etapa = 'terminar';
     await dispositivo.writeCharacteristicWithResponseForService(SERVICIO, CAR_OTA_CONTROL, encodeBase64('DONE'));
     await Promise.race([fin, new Promise((res) => setTimeout(() => res(true), tamanoFinal ? 9000 : 5000))]);
   } catch (e) {
@@ -376,7 +382,12 @@ export const actualizarFirmware = async (bytes, alProgreso, tamanoFinal = 0) => 
       await dispositivo?.writeCharacteristicWithResponseForService(SERVICIO, CAR_OTA_CONTROL, encodeBase64('ABORT'));
     } catch (e2) {}
     actualizando = false;
-    throw e;
+    const cortado = !dispositivo || /write failed|disconnect|not connected|cancel/i.test(e.message || '');
+    const txt = e.message && e.message.startsWith('La matriz') ? e.message
+      : `${cortado ? 'se cortó el Bluetooth' : 'error'} al ${etapa === 'arrancar' ? 'empezar' : etapa === 'datos' ? `mandar los datos (${pct}%)` : 'terminar'}`;
+    const err = new Error(`${txt}${ultimoMsg ? ` · placa: ${ultimoMsg}` : ''}`);
+    err.etapa = etapa; err.detalle = e.message;
+    throw err;
   } finally {
     try { sub.remove(); } catch (e) {}
   }

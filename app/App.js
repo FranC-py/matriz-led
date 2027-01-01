@@ -224,6 +224,8 @@ export default function App() {
   configRef.current = config;
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
+  const versionRef = useRef(version);
+  versionRef.current = version;
   const modosRef = useRef(modos);
   modosRef.current = modos;
   const notifCerrada = useRef(false);
@@ -402,11 +404,11 @@ export default function App() {
         await new Promise((r) => setTimeout(r, 4000));
         while (estadoRef.current !== 'conectada' && Date.now() < hasta) await new Promise((r) => setTimeout(r, 1000));
         if (estadoRef.current !== 'conectada') throw new Error('la matriz no volvió a conectarse');
-        await new Promise((r) => setTimeout(r, 2500));   // que termine de prepararse
+        await new Promise((r) => setTimeout(r, 3500));   // que termine de prepararse (y lea la versión)
       };
       const bajar = (url, tam) => descargarFirmware(url, (b, t) =>
         setAct((o) => ({ ...o, progreso: t ? Math.round((b / t) * 100) : 0, detalle: `${mb(b)}${t ? ` de ${mb(t)}` : ''} MB` })), tam);
-      const pasar = (bytes, final) => actualizarFirmware(bytes, (p) => setAct((o) => ({ ...o, progreso: p, detalle: `${mb((bytes.byteLength * p) / 100)} de ${mb(bytes.byteLength)} MB` })), final);
+      const pasar = (bytes, final, lento) => actualizarFirmware(bytes, (p) => setAct((o) => ({ ...o, progreso: p, detalle: `${mb((bytes.byteLength * p) / 100)} de ${mb(bytes.byteLength)} MB` })), final, lento);
       const t0 = Date.now();
       const bytes = await bajar(comprimido ? info.urlZ : info.url, comprimido ? info.tamanoZ : info.tamano);
       setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: 'Pasando a la placa por Bluetooth... no te alejes' });
@@ -414,8 +416,14 @@ export default function App() {
       // vuelva a conectarse y reintenta sin comprimir. La placa sigue con su versión hasta que termina bien.
       let datos = bytes, final = comprimido ? info.tamano : 0;
       for (let intento = 1; ; intento++) {
-        try { await pasar(datos, final); break; }
+        try { await pasar(datos, final, intento > 1); break; }
         catch (e) {
+          // Si se cortó justo al terminar, puede que sí se haya instalado: la placa reinicia con la nueva
+          if (e.etapa === 'terminar') {
+            setAct({ fase: 'pasando', paso: '2 de 2', progreso: 100, detalle: '', mensaje: 'Se cortó al terminar. Esperando que la matriz reinicie para ver si quedó...' });
+            try { await esperarConexion(); } catch (e2) {}
+            if (versionRef.current === info.version) break;
+          }
           if (intento >= 3) throw e;
           setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: `Se cortó (${e.message}). Esperando que la matriz vuelva para reintentar (${intento + 1} de 3)...` });
           await esperarConexion();

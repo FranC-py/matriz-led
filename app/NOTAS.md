@@ -1,2 +1,2 @@
-- Actualizar la placa: si se corta en el medio, espera a que la matriz vuelva y reintenta sola (hasta 3 veces). A las placas 1.10.x se les manda sin comprimir (era lo que las reiniciaba).
+- Actualizar la placa: si se corta, reintenta más despacio (paquetes más chicos), y si se cortó justo al terminar se fija si igual quedó instalada. El error ahora dice en qué parte se cortó.
 - 🎆 Año Nuevo en ⏰ Reloj.
