@@ -224,6 +224,7 @@ export default function App() {
   configRef.current = config;
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
+  const otaCorriendo = useRef(false);
   const versionRef = useRef(version);
   versionRef.current = version;
   const modosRef = useRef(modos);
@@ -393,6 +394,7 @@ export default function App() {
   };
 
   const instalarFirmware = async (info) => {
+    otaCorriendo.current = true;
     try {
       setAct({ fase: 'pasando', paso: '1 de 2', progreso: 0, mensaje: 'Descargando el firmware...' });
       // Placa 1.11.1+: se manda comprimido (~40% menos para pasar). Las 1.10.x se reiniciaban a veces
@@ -411,6 +413,22 @@ export default function App() {
       const pasar = (bytes, final, lento) => actualizarFirmware(bytes, (p) => setAct((o) => ({ ...o, progreso: p, detalle: `${mb((bytes.byteLength * p) / 100)} de ${mb(bytes.byteLength)} MB` })), final, lento);
       const t0 = Date.now();
       const bytes = await bajar(comprimido ? info.urlZ : info.url, comprimido ? info.tamanoZ : info.tamano);
+      // El WiFi de los amigos le come memoria a la placa y la actualización no arranca: se apaga mientras tanto
+      const invAntes = configRef.current ? configRef.current.inv : 1;
+      if (invAntes) {
+        setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: 'Apagando el WiFi de los amigos para hacer lugar...' });
+        await enviarConfig({ inv: 0 });
+        await new Promise((r) => setTimeout(r, 3000));
+        // Cuando todo termina (bien o mal) y vuelve a estar conectada, lo prende de nuevo
+        (async () => {
+          const hasta = Date.now() + 5 * 60000;
+          await new Promise((r) => setTimeout(r, 20000));
+          while (Date.now() < hasta) {
+            if (estadoRef.current === 'conectada' && !otaCorriendo.current) { await new Promise((r) => setTimeout(r, 10000)); if (estadoRef.current === 'conectada') { enviarConfig({ inv: invAntes }); return; } }
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+        })();
+      }
       setAct({ fase: 'pasando', paso: '2 de 2', progreso: 0, detalle: '', mensaje: 'Pasando a la placa por Bluetooth... no te alejes' });
       // Hasta 3 intentos: si se corta (la placa se reinició o se perdió el Bluetooth), espera a que
       // vuelva a conectarse y reintenta sin comprimir. La placa sigue con su versión hasta que termina bien.
@@ -436,6 +454,7 @@ export default function App() {
     } catch (err) {
       setAct({ fase: 'mensaje', mensaje: `Falló: ${err.message}. La placa sigue con la versión anterior.` });
     }
+    otaCorriendo.current = false;
   };
 
   // Mantener apretado "App" 1,5 s: reinstala la última versión publicada aunque no sea más nueva (para pruebas)

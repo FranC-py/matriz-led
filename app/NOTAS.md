@@ -1,2 +1,2 @@
-- Actualizar la placa: si se corta, reintenta más despacio (paquetes más chicos), y si se cortó justo al terminar se fija si igual quedó instalada. El error ahora dice en qué parte se cortó.
+- Actualizar la placa: apaga un rato el WiFi de los amigos (le sacaba memoria a la placa y la actualización no arrancaba) y lo vuelve a prender al terminar. Reintenta más despacio si se corta.
 - 🎆 Año Nuevo en ⏰ Reloj.
